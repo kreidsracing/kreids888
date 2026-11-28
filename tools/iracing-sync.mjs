@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 
 const PDF_URL = "https://members-assets.iracing.com/public/schedulepdf/SeasonSchedule.pdf";
 const SPECIAL_URL = "https://www.iracing.com/special-events/";
-const UA = "kreids888-team (F2F Stintplaner, https://kreids888.com/team/)";
+const UA = "kreids888-team (F2F Stintplaner, https://f2f-motorsport.com/team/)";
 const OUT = process.argv[2] || "team/iracing.json";
 
 const KURZ = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
