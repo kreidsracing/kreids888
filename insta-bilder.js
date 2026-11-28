@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════════════
 (function () {
   'use strict';
-  // Schriften und Bilder kommen im Dashboard über /site/ (gleiche Adresse), auf kreids888.com direkt
+  // Schriften und Bilder kommen im Dashboard über /site/ (gleiche Adresse), auf f2f-motorsport.com direkt
   const SITE = /(^|\.)kreids888\.com$/.test(location.hostname) ? location.origin + '/' : location.origin + '/site/';
   const BREITEN = {"black":{" ":181,"!":295,"\"":440,"#":574,"$":411,"%":773,"&":558,"'":248,"(":314,")":314,"*":413,"+":473,",":277,"-":302,".":277,"/":353,"0":483,"1":326,"2":462,"3":450,"4":480,"5":467,"6":481,"7":434,"8":494,"9":481,":":277,";":277,"<":474,"=":473,">":474,"?":410,"@":725,"A":517,"B":492,"C":403,"D":500,"E":426,"F":397,"G":494,"H":520,"I":260,"J":326,"K":509,"L":385,"M":723,"N":526,"O":509,"P":483,"Q":509,"R":501,"S":449,"T":433,"U":506,"V":499,"W":781,"X":521,"Y":490,"Z":453,"[":329,"\\":353,"]":329,"^":382,"_":380,"`":224,"a":436,"b":454,"c":347,"d":454,"e":431,"f":338,"g":454,"h":457,"i":238,"j":238,"k":455,"l":238,"m":675,"n":457,"o":443,"p":454,"q":454,"r":336,"s":376,"t":328,"u":457,"v":433,"w":670,"x":445,"y":457,"z":410,"{":342,"|":247,"}":342,"~":467,"Ä":517,"Ö":509,"Ü":506,"ä":436,"ö":443,"ü":457,"ß":463,"·":277,"–":454,"—":820,"…":832,"°":327,"€":449,"§":510,"„":482,"“":485,"”":485,"‘":270,"’":270,"→":883,"←":883,"↑":395,"↓":395,"×":464},"xbold":{" ":178,"!":277,"\"":412,"#":576,"$":408,"%":754,"&":552,"'":233,"(":302,")":302,"*":410,"+":472,",":260,"-":298,".":260,"/":340,"0":479,"1":319,"2":456,"3":443,"4":473,"5":459,"6":475,"7":427,"8":489,"9":475,":":260,";":260,"<":473,"=":472,">":473,"?":402,"@":715,"A":509,"B":490,"C":400,"D":498,"E":424,"F":395,"G":490,"H":519,"I":251,"J":311,"K":500,"L":382,"M":714,"N":523,"O":507,"P":480,"Q":506,"R":499,"S":446,"T":425,"U":505,"V":492,"W":768,"X":510,"Y":476,"Z":446,"[":316,"\\":340,"]":316,"^":385,"_":372,"`":209,"a":431,"b":450,"c":343,"d":450,"e":427,"f":324,"g":449,"h":453,"i":230,"j":230,"k":442,"l":230,"m":670,"n":453,"o":439,"p":450,"q":450,"r":324,"s":372,"t":315,"u":453,"v":424,"w":657,"x":435,"y":453,"z":402,"{":330,"|":241,"}":330,"~":464,"Ä":508,"Ö":506,"Ü":505,"ä":431,"ö":439,"ü":453,"ß":459,"·":260,"–":451,"—":817,"…":782,"°":323,"€":445,"§":505,"„":453,"“":455,"”":455,"‘":254,"’":254,"→":883,"←":883,"↑":395,"↓":395,"×":455},"semi":{" ":186,"!":240,"\"":350,"#":561,"$":409,"%":700,"&":542,"'":198,"(":274,")":274,"*":406,"+":475,",":224,"-":300,".":224,"/":314,"0":477,"1":299,"2":445,"3":431,"4":467,"5":447,"6":474,"7":416,"8":489,"9":474,":":224,";":224,"<":475,"=":475,">":475,"?":382,"@":696,"A":495,"B":488,"C":396,"D":495,"E":423,"F":395,"G":485,"H":521,"I":235,"J":280,"K":486,"L":378,"M":690,"N":524,"O":509,"P":470,"Q":509,"R":490,"S":442,"T":414,"U":509,"V":476,"W":737,"X":494,"Y":452,"Z":432,"[":283,"\\":314,"]":282,"^":396,"_":347,"`":175,"a":422,"b":445,"c":342,"d":445,"e":425,"f":296,"g":444,"h":449,"i":214,"j":214,"k":420,"l":214,"m":671,"n":449,"o":435,"p":445,"q":445,"r":302,"s":373,"t":291,"u":449,"v":412,"w":631,"x":419,"y":449,"z":387,"{":296,"|":231,"}":296,"~":453,"Ä":495,"Ö":509,"Ü":509,"ä":422,"ö":435,"ü":449,"ß":458,"·":224,"–":440,"—":818,"…":674,"°":317,"€":443,"§":500,"„":389,"“":383,"”":383,"‘":214,"’":214,"→":883,"←":883,"↑":395,"↓":395,"×":442}};
 
@@ -205,7 +205,7 @@
     if (post.track) return gross(post.serie || post.titel || post.art) + runde;
     return gross(post.serie || post.art) + runde;
   }
-  const WEBSEITE = 'KREIDS888.COM';
+  const WEBSEITE = 'F2F-MOTORSPORT.COM';
 
   // Untere Zeile „LIVE AUF …“ (z. B. YOUTUBE · @KREIDS888)
   const liveZeile = design => gross(design.liveText || '');
@@ -631,7 +631,7 @@
     return s + '</svg>';
   }
 
-  // ─── Wochenplan (Story 1080×1920) – Look wie der Streamkalender auf kreids888.com + Ich-Bild ───
+  // ─── Wochenplan (Story 1080×1920) – Look wie der Streamkalender auf f2f-motorsport.com + Ich-Bild ───
   // Instagram legt oben (~200 px) und unten (~300 px) eigene Leisten drüber → Kopf ab y = 220.
   const MONATE = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
   const tagMonat = datum => { const [, m, d] = String(datum).split('-').map(Number); return { d, m: MONATE[m - 1] }; };
@@ -703,7 +703,7 @@
     return s + '</svg>';
   }
 
-  // ─── Schriften (Saira Condensed von kreids888.com) als data:-URL ins SVG ───
+  // ─── Schriften (Saira Condensed von f2f-motorsport.com) als data:-URL ins SVG ───
   let schriftCss = null;
   const alsDataUrl = blob => new Promise((ok, nein) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => nein(new Error('Datei nicht lesbar')); r.readAsDataURL(blob); });
   async function holen(url) {
@@ -739,7 +739,7 @@
     : post.typ === 'erg' ? ergebnisSvg(post, design, bg, logo) : post.typ === 'tab' ? tabelleSvg(post, design, bg) : post.typ === 'monat' ? monatSvg(post, design, bg)
     : post.typ === 'meilen' ? meilensteinSvg(post, design, bg) : post.typ === 'live' ? liveSvg(post, design, bg) : feedSvg(post, design, bg, logo);
   const HOCH = ['story', 'woche', 'live'];   // 1080×1920, sonst 1080×1350
-  // Team-Bilder (kreids888.com/team/bilder), auf Wunsch ohne schwarzen Hintergrund
+  // Team-Bilder (f2f-motorsport.com/team/bilder), auf Wunsch ohne schwarzen Hintergrund
   const TEAM = [['f2f-logo.webp', 'F2F Logo', true], ['f2f-motto.webp', 'F2F Motto', true], ['f2f-cars.webp', 'F2F Autos'], ['f2f-recruiting.webp', 'F2F Recruiting'], ['f2f-logo.png', 'F2F Logo (PNG)'], ['f2f-g61.png', 'F2F G61']];
   const teamUrl = d => SITE + 'team/bilder/' + d;
   const MASSE = new Map();

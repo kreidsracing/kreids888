@@ -13,8 +13,8 @@
 (function () {
   'use strict';
   const INSTA = 'https://kreids-insta.kreids.workers.dev';
-  // Gleicher Ort wie diese Datei (kreids888.com): Zeichnen + Thumbnail-Editor
-  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://kreids888.com/insta-admin.js').replace(/[^/]*$/, '');
+  // Gleicher Ort wie diese Datei (f2f-motorsport.com): Zeichnen + Thumbnail-Editor
+  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://f2f-motorsport.com/insta-admin.js').replace(/[^/]*$/, '');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const token = () => { try { return localStorage.getItem('k888_token') || ''; } catch (e) { return ''; } };
   const zeit = ms => new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '').replace(', ', ' · ');

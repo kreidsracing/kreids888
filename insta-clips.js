@@ -12,8 +12,8 @@
 (function () {
   'use strict';
   const B = 1080, H = 1920, FPS = 30, OUTRO = 2.2, LOOP = 0.4, SK = 0.2;
-  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://kreids888.com/insta-clips.js').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-  // Schriften kommen im Dashboard über /site/ (gleiche Adresse), auf kreids888.com direkt
+  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://f2f-motorsport.com/insta-clips.js').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  // Schriften kommen im Dashboard über /site/ (gleiche Adresse), auf f2f-motorsport.com direkt
   const site = () => (window.K888Bilder && window.K888Bilder.SITE) || (/(^|\.)kreids888\.com$/.test(location.hostname) ? location.origin + '/' : location.origin + '/site/');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kl = (v, a, b) => Math.max(a, Math.min(b, v));

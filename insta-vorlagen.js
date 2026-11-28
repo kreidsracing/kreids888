@@ -19,12 +19,12 @@
   const gross = t => String(t || '').toLocaleUpperCase('de-DE');
   const kopie = o => JSON.parse(JSON.stringify(o, (k, v) => (k.startsWith('_') ? undefined : v)));
   const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://kreids888.com/insta-vorlagen.js').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  const BASIS = ((document.currentScript && document.currentScript.src) || 'https://f2f-motorsport.com/insta-vorlagen.js').replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const MAX_SEK = 15, FPS = 30;
   const zahlAus = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; };
   const klemm = (x, a, b) => Math.max(a, Math.min(b, x));
 
-  // ─── Schriften (kreids888.com/fonts, frei nutzbar: SIL Open Font License) ───
+  // ─── Schriften (f2f-motorsport.com/fonts, frei nutzbar: SIL Open Font License) ───
   const SCHRIFTEN = {
     saira: ['Saira Condensed', 'saira-condensed', [600, 800, 900]],
     anton: ['Anton', 'anton', [400]],
@@ -146,7 +146,7 @@
       spruch: (p.spruch || '').trim() || (window.K888Bilder ? window.K888Bilder.ersatzSpruch(p) : ''),
       strecke: p.track || p.titel || p.art || 'Rennen', layout: p.layout || '', serie: p.serie || p.titel || '', titel: p.titel || '',
       runde: p.finale ? 'Saisonfinale' : p.nr ? 'Runde ' + p.nr : '', finale: p.finale ? 'Saisonfinale' : '', nr: p.nr ? String(p.nr) : '', datum: s.tag, wochentag: s.wochentag || '', tag: s.wt || '',
-      zeit: l.zeit, live: 'Live ab ' + l.zeit + ' Uhr', countdown, livezeile: design.liveText || '', web: 'kreids888.com',
+      zeit: l.zeit, live: 'Live ab ' + l.zeit + ' Uhr', countdown, livezeile: design.liveText || '', web: 'f2f-motorsport.com',
       platz: e ? (e.ziel ? 'P' + e.ziel : (e.status || 'DNF')) : '', startplatz: e && e.start ? 'P' + e.start : '',
       delta: delta == null ? '' : delta > 0 ? '+' + delta : String(delta), punkte: e && e.punkte ? e.punkte + ' Punkte' : '',
       klassen: (p.klassen || []).join(' · '), woche: wochenText(p.datum, p.bisDatum)
@@ -397,7 +397,7 @@
     el._box = { x: x0, y: y0, w: b, h: hGes };
   }
 
-  // ─── Social-Designs (dieselben Designs wie im Social-Bild, kreids888.com/overlays/overlays.js) ───
+  // ─── Social-Designs (dieselben Designs wie im Social-Bild, f2f-motorsport.com/overlays/overlays.js) ───
   let OVERLAYS = null, SOZ_FONTS = null;
   function overlaysLaden() {
     if (window.K888_OVERLAYS && window.K888_OVERLAYS.length) return Promise.resolve(window.K888_OVERLAYS);

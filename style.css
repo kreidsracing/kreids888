@@ -539,7 +539,7 @@ footer{border-top:2px solid var(--red);background:var(--panel);padding:44px 0 40
 }
 
 /* =========================================================
-   LIVE-TIMING (nativ, kein iframe) — Kreids888-Design
+   LIVE-TIMING (nativ, kein iframe) — F2F-Design
    ========================================================= */
 .lt-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px}
 .lt-live{display:inline-flex;align-items:center;gap:9px;font-family:var(--disp);font-weight:900;
