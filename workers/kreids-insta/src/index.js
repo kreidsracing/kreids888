@@ -54,7 +54,7 @@ const CFG_STANDARD = {
   // naechstes: das nächste Rennen gleich anlegen, sobald das vorige vorbei ist (sonst erst „tage“ vorher)
   youtube: { aktiv: true, tage: 3, naechstes: true, sichtbar: 'public', stream: '', beschrQuelle: 'letzter',
     titel: '🔴 {spruch} | {strecke} – {serie} {runde}',
-    beschreibung: 'Live ab {zeit} Uhr: {serie} · {runde} · {strecke}\n{klassen}\n\n🌐 kreids888.com\n#simracing #iracing #kreids888' },
+    beschreibung: 'Live ab {zeit} Uhr: {serie} · {runde} · {strecke}\n{klassen}\n\n🌐 f2f-motorsport.com\n#simracing #iracing #kreids888' },
   // TikTok: diese Post-Arten gehen zusätzlich als Entwurf in die TikTok-Inbox
   tiktok: { typen: ['story', 'woche', 'erg'] },
   format: {},                                // je Art „beitrag“ oder „story“ – leer = Standard (Raceday, Wochenplan, Jetzt live als Story, Rest als Beitrag)
@@ -72,7 +72,7 @@ const CFG_STANDARD = {
 const DESIGN_STANDARD = {
   farbe1: '#e11324', farbe2: '#ffffff', liveText: 'YouTube · @Kreids888', fahrzeuge: '',
   logoUrl: 'https://i.postimg.cc/cC8FkHnv/kreidslogo-twitch-u-yt-3.png', logoVersion: 1,
-  team: '', teamSchwarz: true,                  // Team-Bild aus kreids888.com/team/bilder
+  team: '', teamSchwarz: true,                  // Team-Bild aus f2f-motorsport.com/team/bilder
   logoAn: true, teamAn: true, spruchAn: true,   // Ebenen ein/aus
   layout: null                                  // Plätze/Größen der Ebenen für feed + story (null = Standard, siehe insta-bilder.js)
 };
@@ -295,7 +295,7 @@ const STORY_ARTEN = ['story', 'woche', 'live'];
 // Geht der Post in die Story? Standard wie STORY_ARTEN, in den Einstellungen je Art umstellbar
 const istStory = (typ, cfg) => { const f = cfg && cfg.format && cfg.format[typ]; return f ? f === 'story' : STORY_ARTEN.includes(typ); };
 const formatAbweichend = (typ, cfg) => istStory(typ, cfg) !== STORY_ARTEN.includes(typ);
-// Läuft der Stream gerade? (kreids888-live, derselbe Dienst wie „ON AIR“ auf kreids888.com)
+// Läuft der Stream gerade? (kreids888-live, derselbe Dienst wie „ON AIR“ auf f2f-motorsport.com)
 const LIVE_API = 'https://kreids888-live.kreids.workers.dev/';
 async function liveJetzt() {
   try {
@@ -1379,7 +1379,7 @@ async function api(req, env, url) {
   if (pfad === '/api/discord/test' && req.method === 'POST') {
     if (!discordEingerichtet(env)) return fehler('Discord ist noch nicht eingerichtet: In Cloudflare fehlt DISCORD_WEBHOOK.', 400);
     try {
-      await discordMelden(env, { text: '✅ Test: Ab jetzt kommt hier eine Nachricht, sobald etwas gepostet wurde.', titel: 'kreids888 · Discord-Meldungen', link: 'https://kreids888.com',
+      await discordMelden(env, { text: '✅ Test: Ab jetzt kommt hier eine Nachricht, sobald etwas gepostet wurde.', titel: 'kreids888 · Discord-Meldungen', link: 'https://f2f-motorsport.com',
         beschreibung: 'Instagram: Beitrag, Story, Reel\nYouTube: Stream geplant, jetzt live', fuss: 'Test' });
       await s.loesch('dc:fehler');
     } catch (e) { return fehler('Discord: ' + String((e && e.message) || e).slice(0, 200), 502); }
