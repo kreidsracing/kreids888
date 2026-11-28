@@ -3,22 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KREIDS888 · Livetracking</title>
+<title>Live-Timing · Flag to Flag Motorsport</title>
 <link rel="stylesheet" href="style.css">
-<meta name="description" content="Livetracking von Kreids888 — iRacing-Rennen in Echtzeit: Positionen, Rundenzeiten, Strafen.">
-<link rel="canonical" href="https://kreids888.com/live.html">
+<link rel="icon" type="image/webp" href="/team/bilder/f2f-logo.webp">
+<meta name="description" content="Live-Timing von Flag to Flag Motorsport – iRacing-Rennen in Echtzeit: Positionen, Rundenzeiten, Strafen.">
+<link rel="canonical" href="https://f2f-motorsport.com/live.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="KREIDS888">
+<meta property="og:site_name" content="Flag to Flag Motorsport">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="KREIDS888 · Livetracking">
-<meta property="og:description" content="Livetracking von Kreids888 — iRacing-Rennen in Echtzeit.">
-<meta property="og:url" content="https://kreids888.com/live.html">
-<meta property="og:image" content="https://kreids888.com/assets/og-image.jpg">
+<meta property="og:title" content="Live-Timing · Flag to Flag Motorsport">
+<meta property="og:description" content="Live-Timing von Flag to Flag Motorsport – iRacing-Rennen in Echtzeit.">
+<meta property="og:url" content="https://f2f-motorsport.com/live.html">
+<meta property="og:image" content="https://f2f-motorsport.com/team/bilder/f2f-cars.webp">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="KREIDS888 · Livetracking">
-<meta name="twitter:description" content="Livetracking von Kreids888 — iRacing-Rennen in Echtzeit.">
-<meta name="twitter:image" content="https://kreids888.com/assets/og-image.jpg">
+<meta name="twitter:title" content="Live-Timing · Flag to Flag Motorsport">
+<meta name="twitter:description" content="Live-Timing von Flag to Flag Motorsport – iRacing-Rennen in Echtzeit.">
+<meta name="twitter:image" content="https://f2f-motorsport.com/team/bilder/f2f-cars.webp">
 <meta name="theme-color" content="#0a0a0a">
 </head>
 <body>
@@ -28,7 +29,7 @@
     <div class="lap-tag">Live Timing</div>
     <div class="lt-head">
       <span class="lt-live" id="ltLive"><span class="d"></span><span id="ltLiveTxt">Verbinde…</span></span>
-      <span class="lt-ch">📺 KREIDS888</span>
+      <span class="lt-ch">🏁 F2F Motorsport</span>
     </div>
 
     <!-- LIVE -->
@@ -67,7 +68,7 @@
     <!-- OFFLINE -->
     <div id="ltOffline" class="lt-offline">
       <h3>Gerade offline</h3>
-      <p id="ltOfflineMsg">Wenn ich ein Rennen fahre, siehst du hier Positionen, Rundenzeiten, Strafen und Ereignisse in Echtzeit.</p>
+      <p id="ltOfflineMsg">Wenn wir ein Rennen fahren, siehst du hier Positionen, Rundenzeiten, Strafen und Ereignisse in Echtzeit.</p>
     </div>
   </div>
 </main>
@@ -118,7 +119,7 @@
     if(!live){
       $("ltOfflineMsg").textContent = (state && state.reason==="disabled")
         ? "Die Live-Ansicht ist gerade deaktiviert. Schau später wieder vorbei!"
-        : "Wenn ich ein Rennen fahre, siehst du hier Positionen, Rundenzeiten, Strafen und Ereignisse in Echtzeit.";
+        : "Wenn wir ein Rennen fahren, siehst du hier Positionen, Rundenzeiten, Strafen und Ereignisse in Echtzeit.";
       return;
     }
     var s = state.session || {};

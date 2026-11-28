@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kreids888.com/sitemap.xml
+Sitemap: https://f2f-motorsport.com/sitemap.xml

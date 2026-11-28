@@ -3,339 +3,457 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KREIDS888 · Sim Racing</title>
-<link rel="stylesheet" href="style.css">
-<meta name="description" content="Kreids888 (Stefan) — Sim Racing auf iRacing. Livestreams, Highlights, Rennkalender und mein Setup an einem Ort.">
-<link rel="canonical" href="https://kreids888.com/">
-<meta name="robots" content="index, follow">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="KREIDS888">
-<meta property="og:locale" content="de_DE">
-<meta property="og:title" content="KREIDS888 · Sim Racing">
-<meta property="og:description" content="Kreids888 (Stefan) — Sim Racing auf iRacing. Livestreams, Highlights, Rennkalender und mein Setup an einem Ort.">
-<meta property="og:url" content="https://kreids888.com/">
-<meta property="og:image" content="https://kreids888.com/assets/og-image.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="KREIDS888 · Sim Racing">
-<meta name="twitter:description" content="Kreids888 (Stefan) — Sim Racing auf iRacing. Livestreams, Highlights, Rennkalender und mein Setup an einem Ort.">
-<meta name="twitter:image" content="https://kreids888.com/assets/og-image.jpg">
-<meta name="theme-color" content="#0a0a0a">
+<title>Flag to Flag Motorsport · iRacing-Team</title>
+<meta name="description" content="Flag to Flag Motorsport (F2F) – iRacing-Team für Ligen und Endurance in GT3 und Prototypen. Raceteam, nächstes Event, Termine und Bewerbung über Discord.">
+<meta name="theme-color" content="#0a0b0e">
+<link rel="icon" type="image/webp" href="/team/bilder/f2f-logo.webp">
+<meta property="og:title" content="Flag to Flag Motorsport">
+<meta property="og:description" content="iRacing-Team für Ligen und Endurance. Konstanz bis ins Ziel.">
+<meta property="og:image" content="https://f2f-motorsport.com/team/bilder/f2f-cars.webp">
+<link rel="stylesheet" href="/style.css">
 <style>
-/* ===== NEWS-Teaser auf der Startseite ===== */
-.news-teaser-sec{padding:40px 0 10px}
-.nt-h{font-family:var(--disp);font-weight:900;text-transform:uppercase;font-size:clamp(24px,4vw,36px);line-height:1;margin:0 0 18px}
-.nt-card{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:center;text-decoration:none;color:inherit;
-  background:linear-gradient(180deg,var(--panel),#0e0f14);border:1px solid var(--line);border-left:3px solid var(--red);
-  padding:16px;transition:transform .18s,box-shadow .18s}
-.nt-card:hover{transform:translateY(-2px);box-shadow:0 14px 40px rgba(0,0,0,.5)}
-.nt-cover{background:#0b0c11;border:1px solid var(--line);overflow:hidden;aspect-ratio:16/10}
-.nt-cover img{width:100%;height:100%;object-fit:cover;display:block}
-.nt-card.no-cover{grid-template-columns:1fr}
-.nt-card.no-cover .nt-cover{display:none}
-.nt-meta{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.nt-date{font-family:var(--disp);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:12px;color:var(--steel)}
-.nt-new{font-family:var(--disp);font-weight:800;letter-spacing:.08em;font-size:11px;background:var(--red);color:#fff;padding:2px 8px;border-radius:3px}
-.nt-title{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:clamp(19px,2.6vw,26px);line-height:1.05;margin:0 0 8px;color:var(--white)}
-.nt-ex{font-size:14.5px;line-height:1.55;color:var(--steel);margin:0 0 12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.nt-more{font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:13px;color:var(--red)}
-.nt-all{margin-top:12px}
-.nt-all a{font-family:var(--disp);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--steel);text-decoration:none}
-.nt-all a:hover{color:var(--white)}
-@media(max-width:640px){.nt-card{grid-template-columns:1fr;gap:14px}}
+/* ================= F2F STARTSEITE ================= */
+.f2{--sk:-10deg}
+.f2 section{scroll-margin-top:70px}
+.f2-k{display:flex;align-items:center;gap:12px;font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--steel);margin-bottom:10px}
+.f2-k b{font-weight:900;color:var(--red);border:1px solid var(--red);padding:3px 9px;transform:skewX(var(--sk));letter-spacing:.1em}
+.f2-h2{font-family:var(--disp);font-weight:900;font-size:clamp(34px,6vw,58px);line-height:.92;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:28px}
+.f2-h2 .r,.f2 .r{color:var(--red)}
+.f2-sec{padding:84px 0 0}
+.f2-btn{display:inline-flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:800;font-size:16px;letter-spacing:.07em;text-transform:uppercase;padding:14px 26px;transform:skewX(var(--sk));border:1px solid transparent;transition:transform .15s,box-shadow .15s,background .15s;cursor:pointer}
+.f2-btn>span{display:inline-flex;align-items:center;gap:10px;transform:skewX(10deg)}
+.f2-btn svg{width:20px;height:20px}
+.f2-btn.red{background:var(--red);color:#fff;box-shadow:0 10px 30px var(--red-glow)}
+.f2-btn.red:hover{background:var(--red-deep);transform:skewX(var(--sk)) translateY(-2px)}
+.f2-btn.ghost{background:rgba(10,11,14,.55);color:#fff;border-color:rgba(255,255,255,.22)}
+.f2-btn.ghost:hover{border-color:var(--red);transform:skewX(var(--sk)) translateY(-2px)}
 
-/* ===== HIGHLIGHT (Charity o.ä. — nur sichtbar wenn im Dashboard aktiv) ===== */
-.highlight-sec{padding:34px 0 6px}
-.hl-panel{border:1px solid var(--line);border-top:3px solid var(--red);background:linear-gradient(180deg,var(--panel),#0e0f14);padding:26px}
-.hl-badge{display:inline-block;font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:#fff;background:var(--red);padding:5px 12px;border-radius:3px;margin-bottom:14px}
-.hl-title{font-family:var(--disp);font-weight:900;text-transform:uppercase;font-size:clamp(26px,4.5vw,44px);line-height:1;margin:0 0 20px;color:var(--white)}
-.hl-grid{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:26px;align-items:start}
-.hl-grid.one-col{grid-template-columns:1fr}
-.hl-media{margin:0}
-.hl-media .hl-video{position:relative;width:100%;aspect-ratio:16/9;border:1px solid var(--line);background:#000}
-.hl-media .hl-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.hl-media .hl-img{width:100%;height:auto;display:block;border:1px solid var(--line)}
-.hl-body{min-width:0}
-.hl-text p{font-size:16px;line-height:1.7;color:#d7dbe2;margin:0 0 14px}
-.hl-text h3{font-family:var(--disp);font-weight:800;text-transform:uppercase;font-size:20px;margin:20px 0 8px;color:#fff}
-.hl-text img{width:100%;border:1px solid var(--line);margin:6px 0 14px;display:block}
-.hl-text a{color:var(--red)}
-.hl-cta{display:inline-block;font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:15px;background:var(--red);color:#fff;padding:12px 22px;margin-top:8px;text-decoration:none}
-.hl-cta:hover{background:#b30f1d}
-.hl-badge[hidden],.hl-cta[hidden]{display:none}
-@media(max-width:720px){
-  .hl-grid{grid-template-columns:1fr;gap:18px}
-  .hl-media .hl-img{width:auto;max-width:100%;max-height:400px;margin:0 auto}
+/* ---------- HERO ---------- */
+.f2-hero{position:relative;min-height:min(86vh,760px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.f2-hero-bg{position:absolute;inset:0;background:url(/team/bilder/f2f-cars.webp) 62% 50%/cover no-repeat;transform:scale(1.04);animation:f2zoom 18s ease-out forwards}
+@keyframes f2zoom{to{transform:scale(1)}}
+.f2-hero::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(90deg,rgba(10,11,14,.96) 0%,rgba(10,11,14,.82) 34%,rgba(10,11,14,.25) 70%,rgba(10,11,14,.1) 100%),
+  linear-gradient(0deg,#0a0b0e 0%,rgba(10,11,14,0) 38%)}
+.f2-hero-in{position:relative;z-index:2;padding:80px 20px 34px}
+.f2-live{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;font-family:var(--disp);font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;padding:7px 14px;transform:skewX(var(--sk));margin-bottom:22px;box-shadow:0 0 24px var(--red-glow)}
+.f2-live>span{display:inline-flex;align-items:center;gap:9px;transform:skewX(10deg)}
+.f2-live[hidden]{display:none}
+.f2-kick{display:flex;align-items:center;gap:12px;font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.24em;text-transform:uppercase;color:#d5d8de;margin-bottom:16px}
+.f2-kick i{width:34px;height:3px;background:var(--red);box-shadow:0 0 12px var(--red-glow)}
+.f2-hero h1{font-family:var(--disp);font-weight:900;text-transform:uppercase;line-height:.84;letter-spacing:-.015em;font-size:clamp(58px,11vw,138px);margin-bottom:22px}
+.f2-hero h1 span{display:block}
+.f2-hero h1 .o{color:var(--red);text-shadow:0 0 34px rgba(225,19,36,.45)}
+.f2-lead{max-width:52ch;font-size:clamp(16px,1.6vw,19px);color:#d5d8de;margin-bottom:30px}
+.f2-cta{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:46px}
+.f2-stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);background:rgba(15,17,23,.82);backdrop-filter:blur(6px)}
+.f2-stat{padding:18px 20px;border-left:1px solid var(--line);position:relative}
+.f2-stat:first-child{border-left:0}
+.f2-stat::before{content:"";position:absolute;left:0;top:0;width:28px;height:3px;background:var(--red)}
+.f2-stat b{display:block;font-family:var(--disp);font-weight:900;font-size:clamp(28px,3.4vw,40px);line-height:1}
+.f2-stat small{display:flex;align-items:center;gap:7px;font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--steel);margin-top:6px}
+.f2-dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;box-shadow:0 0 10px #2ecc71;flex:none}
+.f2-dot.red{background:#fff;box-shadow:none;animation:pulse 1.4s infinite}
+
+/* ---------- EVENT ---------- */
+.f2-event{position:relative;display:grid;grid-template-columns:1.5fr 1fr;border:1px solid var(--line);background:linear-gradient(120deg,#151820,#0e1015);overflow:hidden}
+.f2-event::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--red);box-shadow:0 0 20px var(--red-glow)}
+.f2-ev-main{padding:34px 36px 32px 40px}
+.f2-ev-track{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:10px}
+.f2-ev-track svg{width:18px;height:18px}
+.f2-ev-name{font-family:var(--disp);font-weight:900;font-size:clamp(34px,4.6vw,56px);line-height:.95;text-transform:uppercase;margin-bottom:22px}
+.f2-chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.f2-chip{display:inline-flex;align-items:center;gap:8px;background:#0b0c10;border:1px solid var(--line);padding:8px 13px;font-family:var(--disp);font-weight:600;font-size:15px;letter-spacing:.04em}
+.f2-chip svg{width:16px;height:16px;color:var(--red)}
+.f2-cars{display:grid;gap:10px}
+.f2-car{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 14px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.f2-car b{font-family:var(--disp);font-weight:800;font-size:17px;text-transform:uppercase;letter-spacing:.03em}
+.f2-car small{color:var(--steel);font-size:14px}
+.f2-car .drv{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.f2-car .drv span{font-size:13px;font-weight:600;background:#1d2029;padding:3px 9px}
+.f2-ev-side{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:30px;text-align:center;
+  background:linear-gradient(0deg,rgba(14,16,21,.92),rgba(14,16,21,.7)),url(/team/bilder/f2f-cars.webp) 40% 50%/cover}
+.f2-ev-side .lbl{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--steel)}
+.f2-cd{display:flex;gap:8px}
+.f2-cd div{min-width:68px;padding:12px 8px;background:#0b0c10;border:1px solid var(--line);border-top:3px solid var(--red)}
+.f2-cd b{display:block;font-family:var(--disp);font-weight:900;font-size:36px;line-height:1}
+.f2-cd small{font-family:var(--disp);font-weight:600;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--steel)}
+.f2-running{font-family:var(--disp);font-weight:900;font-size:34px;text-transform:uppercase;line-height:1;display:flex;align-items:center;gap:12px}
+.f2-running i{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 var(--red-glow);animation:f2ping 1.4s infinite}
+@keyframes f2ping{0%{box-shadow:0 0 0 0 rgba(225,19,36,.7)}100%{box-shadow:0 0 0 16px rgba(225,19,36,0)}}
+.f2-empty{padding:40px;text-align:center;border:1px dashed var(--line);color:var(--steel)}
+.f2-empty b{display:block;font-family:var(--disp);font-size:24px;color:var(--white);text-transform:uppercase;margin-bottom:6px}
+
+/* ---------- RACETEAM ---------- */
+.f2-drivers{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.f2-drv{position:relative;background:var(--panel);border:1px solid var(--line);overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
+.f2-drv:hover{transform:translateY(-4px);border-color:var(--red);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 1px rgba(225,19,36,.25)}
+.f2-drv-img{position:relative;aspect-ratio:4/3;overflow:hidden;background:
+  repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 2px,transparent 2px 14px),
+  linear-gradient(160deg,#1b1e27,#0c0d11 70%)}
+.f2-drv-img img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.f2-drv:hover .f2-drv-img img{transform:scale(1.05)}
+.f2-drv-img::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(19,21,27,1) 0%,rgba(19,21,27,0) 55%)}
+.f2-drv-nr{position:absolute;right:-6px;bottom:-22px;font-family:var(--disp);font-weight:900;font-style:italic;font-size:130px;line-height:1;color:transparent;-webkit-text-stroke:2px rgba(225,19,36,.55);z-index:1;pointer-events:none}
+.f2-drv-img.foto .f2-drv-nr{-webkit-text-stroke:2px rgba(255,255,255,.5);z-index:2}
+.f2-drv-img .f2-drv-ava{position:absolute;left:22px;top:22px;width:84px;height:84px;border-radius:50%;border:3px solid var(--red);object-fit:cover;z-index:2;box-shadow:0 0 22px var(--red-glow)}
+.f2-drv-img .f2-drv-logo{position:absolute;left:22px;top:22px;width:84px;height:84px;object-fit:contain;opacity:.55}
+.f2-drv-tag{position:absolute;left:18px;bottom:16px;z-index:3;background:var(--red);color:#fff;font-family:var(--disp);font-weight:900;font-size:18px;padding:3px 12px;transform:skewX(var(--sk))}
+.f2-drv-tag span{display:inline-block;transform:skewX(10deg)}
+.f2-drv-b{padding:16px 20px 20px}
+.f2-drv-b b{display:block;font-family:var(--disp);font-weight:800;font-size:23px;text-transform:uppercase;line-height:1.05;letter-spacing:.01em}
+.f2-drv-b small{display:block;color:var(--steel);font-size:14px;margin-top:4px}
+.f2-drv-b p{font-size:14px;color:#c3c7ce;margin-top:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- TERMINE + REKORDE ---------- */
+.f2-two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.f2-box{background:var(--panel);border:1px solid var(--line)}
+.f2-box-h{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);font-family:var(--disp);font-weight:800;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+.f2-box-h svg{width:20px;height:20px;color:var(--red)}
+.f2-box-h em{margin-left:auto;font-style:normal;font-family:var(--body);font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:none;color:#2ecc71}
+.f2-term{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:16px;padding:13px 20px;border-bottom:1px solid var(--line);transition:background .15s}
+.f2-term:last-child{border-bottom:0}
+.f2-term:hover{background:rgba(255,255,255,.025)}
+.f2-date{text-align:center;background:#0b0c10;border:1px solid var(--line);padding:6px 0;line-height:1}
+.f2-date b{display:block;font-family:var(--disp);font-weight:900;font-size:26px}
+.f2-date small{font-family:var(--disp);font-weight:700;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--red)}
+.f2-term-m b{display:block;font-family:var(--disp);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.02em;line-height:1.1}
+.f2-term-m small{color:var(--steel);font-size:14px}
+.f2-term .t{font-family:var(--disp);font-weight:800;font-size:18px;color:#fff}
+.f2-rec{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.f2-rec:last-child{border-bottom:0}
+.f2-rec .tr{font-family:var(--disp);font-weight:700;font-size:17px;text-transform:uppercase;letter-spacing:.02em;line-height:1.15}
+.f2-rec .lap{font-family:var(--disp);font-weight:900;font-size:24px;color:#fff;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.f2-rec .who{color:var(--steel);font-size:14px}
+.f2-rec .who b{color:#e5e7eb;font-weight:600}
+.f2-rec .when{color:var(--steel-d);font-size:13px;text-align:right}
+.f2-neu{display:inline-block;margin-left:6px;background:var(--red);color:#fff;font-family:var(--disp);font-weight:800;font-size:11px;letter-spacing:.1em;padding:1px 6px;vertical-align:2px}
+.f2-box-f{padding:22px 20px;color:var(--steel);text-align:center}
+
+/* ---------- NEWS ---------- */
+.f2-news{position:relative;display:flex;align-items:center;gap:24px;padding:26px 30px;border:1px solid var(--line);overflow:hidden;background:linear-gradient(90deg,rgba(14,16,21,.97) 30%,rgba(14,16,21,.75)),var(--nb,url(/team/bilder/f2f-cars.webp)) center/cover}
+.f2-news-ic{flex:none;width:56px;height:56px;display:grid;place-items:center;background:var(--red);transform:skewX(var(--sk));box-shadow:0 0 22px var(--red-glow)}
+.f2-news-ic svg{width:26px;height:26px;transform:skewX(10deg)}
+.f2-news small{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--steel)}
+.f2-news b{display:block;font-family:var(--disp);font-weight:800;font-size:clamp(20px,2.4vw,28px);line-height:1.1;margin-top:4px}
+
+/* ---------- ÜBER UNS ---------- */
+.f2-motto{display:block;width:min(640px,100%);height:auto;aspect-ratio:4/1;object-fit:cover;margin:6px auto 44px;mix-blend-mode:lighten}
+.f2-about{display:grid;grid-template-columns:1.25fr 1fr;gap:36px;align-items:start}
+.f2-about p{color:#c9cdd4;font-size:17px;margin-bottom:16px}
+.f2-about p b{color:#fff}
+.f2-facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);background:var(--panel)}
+.f2-facts div{padding:16px 18px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.f2-facts div:nth-child(2n){border-right:0}
+.f2-facts div:nth-last-child(-n+2){border-bottom:0}
+.f2-facts span{display:block;font-family:var(--disp);font-weight:600;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--steel)}
+.f2-facts b{font-family:var(--disp);font-weight:800;font-size:20px;text-transform:uppercase}
+.f2-values{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
+.f2-val{padding:24px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--red)}
+.f2-val svg{width:30px;height:30px;color:var(--red);margin-bottom:12px}
+.f2-val b{display:block;font-family:var(--disp);font-weight:900;font-size:24px;text-transform:uppercase}
+.f2-val small{color:var(--steel);font-size:15px}
+
+/* ---------- MITGLIED WERDEN ---------- */
+.f2-join{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding:40px;border:1px solid var(--line);background:radial-gradient(circle at 0% 0%,rgba(225,19,36,.16),transparent 55%),var(--panel)}
+.f2-join img{width:100%;height:auto;display:block;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 40px rgba(225,19,36,.18)}
+.f2-steps{list-style:none;display:grid;gap:12px;margin:8px 0 26px}
+.f2-steps li{display:flex;gap:14px;align-items:flex-start}
+.f2-steps li>span{flex:none;width:34px;height:34px;display:grid;place-items:center;background:var(--red);font-family:var(--disp);font-weight:900;font-size:18px;transform:skewX(var(--sk))}
+.f2-steps b{display:block;font-family:var(--disp);font-weight:800;font-size:18px;text-transform:uppercase;line-height:1.1}
+.f2-steps small{color:var(--steel);font-size:14px}
+.f2-dc{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px}
+.f2-dc-n{display:flex;gap:18px;font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--steel)}
+.f2-dc-n span{display:flex;align-items:center;gap:7px}
+.f2-dc-n em{font-style:normal;color:#fff;font-weight:900}.f2-dc-n em.r{color:var(--red)}
+.f2-dc-n i{width:9px;height:9px;border-radius:50%;background:var(--steel-d)}
+.f2-dc-n i.on{background:#2ecc71;box-shadow:0 0 8px #2ecc71}
+.f2-note{display:block;margin-top:14px;color:var(--steel);font-size:14px}
+.f2-end{height:90px}
+
+/* ---------- Einblenden beim Scrollen ---------- */
+.f2-in{opacity:0;transform:translateY(26px);transition:opacity .6s ease,transform .6s ease}
+.f2-in.v{opacity:1;transform:none}
+
+/* ---------- Handy / Tablet ---------- */
+@media(max-width:920px){
+  .f2-event,.f2-about,.f2-join{grid-template-columns:1fr}
+  .f2-two{grid-template-columns:1fr}
 }
+@media(max-width:620px){
+  .f2-sec{padding-top:62px}
+  .f2-hero{min-height:auto}
+  .f2-hero-bg{background-position:72% 50%}
+  .f2-hero::after{background:linear-gradient(0deg,#0a0b0e 8%,rgba(10,11,14,.78) 55%,rgba(10,11,14,.45) 100%)}
+  .f2-hero-in{padding-top:120px}
+  .f2-cta .f2-btn{flex:1 1 100%}
+  .f2-stats{grid-template-columns:1fr 1fr}
+  .f2-stat:nth-child(3){border-left:0}
+  .f2-stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .f2-ev-main{padding:26px 22px 24px 26px}
+  .f2-cd div{min-width:60px}
+  .f2-drivers{grid-template-columns:1fr}
+  .f2-drv-img{aspect-ratio:16/10}
+  .f2-facts b{font-size:17px}
+  .f2-values{grid-template-columns:1fr}
+  .f2-join{padding:22px}
+  .f2-news{flex-direction:column;align-items:flex-start;padding:22px}
+  .f2-term{grid-template-columns:56px 1fr auto;padding:12px 14px;gap:12px}
+}
+@media(prefers-reduced-motion:reduce){.f2-in{opacity:1;transform:none}.f2-hero-bg{animation:none;transform:none}}
 </style>
 </head>
-<body>
+<body class="f2">
 <nav id="site-nav"></nav>
 
-<header class="hero">
-  <div class="hero-bg">
-    <img class="hero-bg-img" src="assets/hero-bg.jpg" alt=""
-         onerror="this.style.opacity='0'" loading="eager">
-    <div class="hero-bg-grid"></div>
-    <div class="hero-bg-overlay"></div>
-  </div>
-
-  <div class="container hero-grid hero-grid--v2">
-    <div class="hero-left reveal">
-      <div class="eyebrow">Sim Racing · Endurance · Prototype</div>
-      <h1 class="hero-title">Stefan<br><span class="r">Kreid</span></h1>
-      <div class="role-row">
-        <span class="role-chip">Sim Racer</span>
-        <span class="role-chip">Endurance Driver</span>
-        <span class="role-chip">Content Creator</span>
-      </div>
-      <div class="plate"><span class="num">888</span><span class="name">S. KREID</span></div>
-
-      <div class="cta-row cta-row--v2">
-        <a class="btn btn-glow btn-tiktok" href="https://www.tiktok.com/@kreids_" target="_blank" rel="noopener">
-          <span><svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg> TikTok</span></a>
-        <a class="btn btn-glow btn-yt-red" href="https://youtube.com/@Kreids888" target="_blank" rel="noopener">
-          <span><svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12z"/></svg> YouTube</span></a>
-        <a class="btn btn-glow btn-outline" href="https://instagram.com/kreids888" target="_blank" rel="noopener">
-          <span><svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg> Instagram</span></a>
-      </div>
+<!-- ============ HERO ============ -->
+<header class="f2-hero" id="top">
+  <div class="f2-hero-bg" aria-hidden="true"></div>
+  <div class="container f2-hero-in">
+    <a class="f2-live" id="f2-live" href="/live.html" hidden><span><i class="f2-dot red"></i><span id="f2-live-t">Live</span></span></a>
+    <div class="f2-kick"><i></i>iRacing-Team · GT3 · Prototypen · Endurance</div>
+    <h1><span>Flag to Flag</span><span class="o">Motorsport</span></h1>
+    <p class="f2-lead">Kleines Team, große Ziele: Wir fahren Ligen und Langstrecke auf iRacing – sauber, gemeinsam und jedes Rennen bis ins Ziel.</p>
+    <div class="f2-cta">
+      <a class="f2-btn red" href="#mitglied"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Mitglied werden</span></a>
+      <a class="f2-btn ghost" href="#event"><span>Nächstes Event</span></a>
     </div>
-
-    <div class="hero-right reveal reveal-delay">
-      <div class="profile-card">
-        <div class="portrait-frame">
-          <img class="portrait-img" src="https://i.postimg.cc/MHbhc7QY/IMG-20260727-180935.jpg" alt="Stefan Kreid"
-               onerror="this.closest('.portrait-frame').classList.add('no-img')" loading="eager">
-          <div class="portrait-fallback" aria-hidden="true">
-            <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="100" cy="86" r="52" stroke="currentColor" stroke-width="3"/>
-              <path d="M48 86a52 52 0 0 1 104 0" stroke="currentColor" stroke-width="3"/>
-              <rect x="60" y="96" width="80" height="26" rx="4" stroke="currentColor" stroke-width="3"/>
-              <path d="M30 190c8-38 40-60 70-60s62 22 70 60" stroke="currentColor" stroke-width="3"/>
-            </svg>
-          </div>
-          <div class="portrait-plate">#888 · S. KREID</div>
-        </div>
-
-        <!-- iRacing-Disziplinen — von ratings.js aus Garage61 gefüllt -->
-        <div class="disciplines" id="ratingsRow" data-state="loading">
-          <div class="disc-loading">iRacing-Werte werden geladen…</div>
-        </div>
-      </div>
+    <div class="f2-stats">
+      <div class="f2-stat"><b id="f2-s-mitgl">–</b><small>Teammitglieder</small></div>
+      <div class="f2-stat"><b id="f2-s-frei">–</b><small>Plätze frei</small></div>
+      <div class="f2-stat"><b id="f2-s-rennen">–</b><small>Rennen geplant</small></div>
+      <div class="f2-stat"><b>2026</b><small>Gegründet</small></div>
     </div>
   </div>
 </header>
 
-<!-- ============ HIGHLIGHT (nur sichtbar, wenn im Dashboard aktiv) ============ -->
-<section class="highlight-sec" id="highlight" style="display:none">
-  <div class="container">
-    <div class="hl-panel">
-      <span class="hl-badge" id="hlBadge" hidden></span>
-      <h2 class="hl-title" id="hlTitle"></h2>
-      <div class="hl-grid" id="hlGrid">
-        <div class="hl-media" id="hlMedia"></div>
-        <div class="hl-body">
-          <div class="hl-text" id="hlText"></div>
-          <a class="hl-cta" id="hlCta" target="_blank" rel="noopener" hidden></a>
+<main class="container">
+
+  <!-- ============ NÄCHSTES EVENT ============ -->
+  <section class="f2-sec f2-in" id="event">
+    <div class="f2-k"><b>01</b>Nächstes Event</div>
+    <h2 class="f2-h2">Wir sind am <span class="r">Start</span></h2>
+    <div id="f2-event"><div class="f2-empty"><b>Event wird geladen …</b></div></div>
+  </section>
+
+  <!-- ============ RACETEAM ============ -->
+  <section class="f2-sec f2-in" id="raceteam">
+    <div class="f2-k"><b>02</b>Line-up</div>
+    <h2 class="f2-h2">Das <span class="r">Raceteam</span></h2>
+    <div class="f2-drivers" id="f2-drivers"></div>
+  </section>
+
+  <!-- ============ NEWS ============ -->
+  <section class="f2-sec f2-in" id="news" hidden>
+    <div class="f2-news" id="f2-news">
+      <div class="f2-news-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg></div>
+      <div><small id="f2-news-d">Neu aus dem Team</small><b id="f2-news-t"></b></div>
+    </div>
+  </section>
+
+  <!-- ============ TERMINE + TEAMREKORDE ============ -->
+  <section class="f2-sec f2-in" id="termine">
+    <div class="f2-k"><b>03</b>Kalender &amp; Rundenzeiten</div>
+    <h2 class="f2-h2">Termine &amp; <span class="r">Teamrekorde</span></h2>
+    <div class="f2-two">
+      <div class="f2-box">
+        <div class="f2-box-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Nächste Rennen</div>
+        <div id="f2-termine"><div class="f2-box-f">Termine werden geladen …</div></div>
+      </div>
+      <div class="f2-box">
+        <div class="f2-box-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Teamrekorde<em id="f2-rec-live" hidden>● live aus Garage 61</em></div>
+        <div id="f2-rekorde"><div class="f2-box-f">Bestzeiten werden geladen …</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ÜBER UNS ============ -->
+  <section class="f2-sec f2-in" id="team">
+    <div class="f2-k"><b>04</b>Über uns</div>
+    <h2 class="f2-h2">Mehr als nur ein <span class="r">Rennteam</span></h2>
+    <img class="f2-motto" src="/team/bilder/f2f-motto.webp" alt="Konstanz bis ins Ziel" width="1200" height="462" loading="lazy">
+    <div class="f2-about">
+      <div>
+        <p><b>Flag to Flag Motorsport</b> ist ein aktives Simracing-Team auf iRacing, gegründet am <b>24. September 2026</b>.</p>
+        <p>Wir bleiben bewusst klein: <b>maximal 10 bis 12 Fahrer</b>, damit jeder seinen Platz im Team hat. Im Mittelpunkt stehen <b>Gemeinschaft</b>, <b>Weiterentwicklung</b> und jede Menge <b>Spaß</b> beim gemeinsamen Fahren.</p>
+        <p>Natürlich wollen wir gewinnen – vor allem aber jedes Rennen ins Ziel bringen. Nicht umsonst lautet unser Teammotto: <b class="r">Konstanz bis ins Ziel.</b></p>
+      </div>
+      <div class="f2-facts">
+        <div><span>Gegründet</span><b>24.09.2026</b></div>
+        <div><span>Teamchef</span><b>Stefan Kreid</b></div>
+        <div><span>Kader</span><b>max. 10–12 Fahrer</b></div>
+        <div><span>Plattform</span><b>iRacing</b></div>
+        <div><span>Fokus</span><b>Ligen · Endurance</b></div>
+        <div><span>Klassen</span><b>GT3 · Prototypen</b></div>
+      </div>
+    </div>
+    <div class="f2-values">
+      <div class="f2-val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><b>Konstanz</b><small>Sauber fahren, Runde für Runde – bis ins Ziel.</small></div>
+      <div class="f2-val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></svg><b>Teamgeist</b><small>Gemeinsam mehr erreichen, auf und neben der Strecke.</small></div>
+      <div class="f2-val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><b>Leidenschaft</b><small>Simracing ist unser Ding – mit vollem Einsatz.</small></div>
+    </div>
+  </section>
+
+  <!-- ============ MITGLIED WERDEN ============ -->
+  <section class="f2-sec f2-in" id="mitglied">
+    <div class="f2-k"><b>05</b>Fahrer gesucht</div>
+    <h2 class="f2-h2">Bock auf <span class="r">Flag to Flag?</span></h2>
+    <div class="f2-join">
+      <img src="/team/bilder/f2f-recruiting.webp" alt="Simracing-Team sucht dich – Flag to Flag Motorsport" width="1400" height="788" loading="lazy">
+      <div>
+        <ol class="f2-steps">
+          <li><span>1</span><div><b>Discord beitreten</b><small>Ein Klick auf den Knopf unten genügt.</small></div></li>
+          <li><span>2</span><div><b>Bewerben</b><small>Wer bist du, was fährst du, welches iRating, wie viel Zeit hast du?</small></div></li>
+          <li><span>3</span><div><b>Probetraining</b><small>Ein paar Runden mit dem Team, damit wir uns kennenlernen.</small></div></li>
+          <li><span>4</span><div><b>Mitfahren</b><small>Trainings, Setup-Abende und die ersten Rennen im F2F-Auto.</small></div></li>
+        </ol>
+        <div class="f2-dc">
+          <a class="f2-btn red" href="https://discord.gg/HFurqDE4q5" target="_blank" rel="noopener"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.5 0L8.6 3a19.6 19.6 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.8 19.8 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.7.4-1.3.7-2 1l1.3 2a19.7 19.7 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.6zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Jetzt auf Discord bewerben</span></a>
+          <div class="f2-dc-n" id="f2-dc"><span><em id="f2-dc-all">–</em> Teammitglieder</span><span>noch <em class="r" id="f2-dc-frei">–</em> Plätze frei</span></div>
         </div>
+        <small class="f2-note">Plätze sind begrenzt: maximal 10 bis 12 Fahrer.</small>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- ============ NEWS-TEASER (neuester Beitrag aus dem Dashboard) ============ -->
-<section class="news-teaser-sec" id="newsTeaser" style="display:none">
-  <div class="container">
-    <div class="lap-tag">Newsroom</div>
-    <h3 class="nt-h">Frisch aus dem <span class="r">Fahrerlager.</span></h3>
-    <a class="nt-card" id="ntCard" href="news.html">
-      <div class="nt-cover"><img id="ntImg" alt="" loading="lazy"></div>
-      <div class="nt-body">
-        <div class="nt-meta"><span class="nt-date" id="ntDate"></span><span class="nt-new" id="ntNew" hidden>NEU</span></div>
-        <h4 class="nt-title" id="ntTitle"></h4>
-        <p class="nt-ex" id="ntEx"></p>
-        <span class="nt-more">Weiterlesen →</span>
-      </div>
-    </a>
-    <div class="nt-all"><a href="news.html">Alle Beiträge →</a></div>
-  </div>
-</section>
-
-<!-- ============ WILLKOMMEN (warmer Intro — Texte per Dashboard) ============ -->
-<section class="welcome" id="welcome">
-  <div class="container welcome-in">
-    <div class="welcome-top">
-      <div class="welcome-left reveal">
-        <div class="lap-tag" id="w-eyebrow">Servus &amp; willkommen</div>
-        <h2 class="welcome-h"><span id="w-heading">Schön, dass du</span> <span class="r" id="w-heading-red">hier bist!</span></h2>
-        <p class="welcome-lead" id="w-lead">Ich bin <strong>Stefan Kreid</strong> Simracer, Content Creator und Motorsport-Enthusiast. Hier findest du meine Rennen, Streams, Erfolge und alles rund um meine Reise im virtuellen Motorsport.</p>
-        <p class="welcome-sub"><span id="w-sub-muted">Denn am Ende gewinnt nicht immer der Schnellste </span><br><b id="w-sub-strong">sondern der Konstanteste.</b></p>
-        <div class="welcome-cta">
-          <a class="wbtn wbtn-red" href="streamkalender.html"><span>Beim nächsten Rennen live dabei →</span></a>
-          <span class="wbtn-sep" aria-hidden="true"></span>
-          <a class="wbtn wbtn-yt" href="https://youtube.com/@Kreids888?sub_confirmation=1" target="_blank" rel="noopener">
-            <span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg> Auf YouTube abonnieren</span></a>
-        </div>
-      </div>
-      <div class="welcome-right reveal reveal-delay">
-        <div class="welcome-card">
-          <h4 id="w-about-title">Kurz zu mir</h4>
-          <div class="welcome-about" id="w-about-body">
-            <p>Angefangen aus Spaß, geblieben aus <strong>Leidenschaft</strong>. Am liebsten fahre ich Langstrecke da, wo ein kühler Kopf über Stunden mehr zählt als eine schnelle Runde.</p>
-            <p>Auf meinen Streams nehme ich dich mit: <strong>ehrlich, nahbar und ohne Show</strong>. Fehler inklusive.</p>
-          </div>
-          <div class="welcome-chips">
-            <span class="welcome-chip"><span class="r">#888</span></span>
-            <span class="welcome-chip">Saarland</span>
-            <span class="welcome-chip">iRacing</span>
-            <span class="welcome-chip">Endurance</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="welcome-sig">
-      <span class="welcome-sig-pre">Mein Motto</span>
-      <span class="welcome-sig-big"><span class="s">Konstanz</span> schlägt Geschwindigkeit</span>
-    </div>
-  </div>
-</section>
-
-<!-- ============ BROADCAST-STATUS (Signature) ============
-     livestream.js schaltet automatisch zwischen drei Zuständen:
-     live  -> "ON AIR" + eingebetteter Livestream
-     upcoming -> Countdown zum angekündigten Stream
-     offline -> Hinweis + Verweis auf letzten Stream unten
-     Solange kein STREAM_API_URL (Worker) gesetzt ist, bleibt es auf "offline". -->
-<section class="broadcast" id="broadcast" style="display:none">
-  <div class="container">
-    <div class="bc-panel" data-state="loading">
-      <div class="bc-head">
-        <span class="bc-dot"></span>
-        <span class="bc-state" id="bcState">Status wird geladen…</span>
-        <span class="bc-tower">TIMING&nbsp;TOWER</span>
-      </div>
-
-      <!-- LIVE -->
-      <div class="bc-live" id="bcLive" hidden>
-        <div class="video" id="liveWrap"></div>
-      </div>
-
-      <!-- UPCOMING -->
-      <div class="bc-upcoming" id="bcUpcoming" hidden>
-        <div class="bc-up-main">
-          <div class="bc-next-lbl">Nächster Stream</div>
-          <div class="bc-title" id="bcTitle">—</div>
-          <div class="countdown" id="countdown" role="timer" aria-live="polite">
-            <div class="cd-cell"><span class="cd-num" id="cdD">00</span><span class="cd-lbl">Tage</span></div>
-            <span class="cd-sep">:</span>
-            <div class="cd-cell"><span class="cd-num" id="cdH">00</span><span class="cd-lbl">Std</span></div>
-            <span class="cd-sep">:</span>
-            <div class="cd-cell"><span class="cd-num" id="cdM">00</span><span class="cd-lbl">Min</span></div>
-            <span class="cd-sep">:</span>
-            <div class="cd-cell"><span class="cd-num" id="cdS">00</span><span class="cd-lbl">Sek</span></div>
-          </div>
-          <div class="bc-when" id="bcWhen"></div>
-          <a class="btn btn-glow btn-yt-red" id="bcRemind" href="https://youtube.com/@Kreids888" target="_blank" rel="noopener">
-            <span>Zur Ankündigung auf YouTube</span></a>
-        </div>
-        <div class="bc-up-thumb" id="bcThumbLink" hidden>
-          <img id="bcThumb" alt="Vorschau des angekündigten Streams">
-        </div>
-      </div>
-
-      <!-- OFFLINE -->
-      <div class="bc-offline" id="bcOffline" hidden>
-        <div class="bc-off-in">
-          <p class="bc-off-text"><strong>Stream in Planung!</strong> Schau in meinen <a href="streamkalender.html" class="r" style="text-decoration:underline">Streamkalender</a> — sobald ein Termin steht, erscheint er hier.</p>
-          <div class="cta-row">
-            <a class="btn btn-glow btn-tiktok" href="https://www.tiktok.com/@kreids_" target="_blank" rel="noopener"><span><svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg> TikTok folgen</span></a>
-            <a class="btn btn-glow btn-yt-red" href="https://youtube.com/@Kreids888" target="_blank" rel="noopener"><span><svg class="btn-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12z"/></svg> YouTube abonnieren</span></a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ SHORTS (aus dem Dashboard, auto/manuell) ============
-     die letzten 5 Shorts nebeneinander, der neueste mit rotem Rahmen -->
-<section class="shorts-section" id="shortsSection" style="display:none">
-  <div class="container">
-    <div class="shorts-head">
-      <div class="lap-tag">Shorts</div>
-      <h3>Kurz &amp; <span class="r">schnell.</span></h3>
-    </div>
-    <div class="sh3-row" id="shortRow"></div>
-    <div class="sh3-foot">
-      <a class="sh3-all" href="https://youtube.com/@Kreids888/shorts" target="_blank" rel="noopener">Alle Shorts auf YouTube →</a>
-      <span class="sh3-note">Shorts werden erst beim Klick von YouTube geladen · <a href="/impressum.html#datenschutz">Datenschutz</a></span>
-    </div>
-  </div>
-</section>
-
-<!-- ============ LETZTER STREAM / NEUESTES VIDEO ============
-     video.js lädt automatisch das aktuellste Video vom Kanal + Titel. -->
-<section class="video-section">
-  <div class="container video-section-in">
-    <div class="video-section-text">
-      <div class="lap-tag">Letzter Stream</div>
-      <h3 class="video-section-h">Rennen verpasst? <span class="r">Hier reinschauen.</span></h3>
-      <p class="video-section-p">Highlights, Onboards und volle Streams gibt's auf YouTube. Das neueste Video kannst du direkt hier ansehen.</p>
-      <div class="video-caption" id="ytTitle"></div>
-      <a class="video-link" id="ytLink" href="https://youtube.com/@Kreids888" target="_blank" rel="noopener">Auf YouTube ansehen →</a>
-    </div>
-    <div class="video" id="yt"></div>
-  </div>
-</section>
+  </section>
+  <div class="f2-end"></div>
+</main>
 
 <footer id="site-footer"></footer>
-<script src="components.js"></script>
-<script src="welcome.js" defer></script>
-<script src="ratings.js" defer></script>
-<script src="video.js" defer></script>
-<script src="livestream.js" defer></script>
-<script src="shorts.js" defer></script>
+<script src="/components.js"></script>
 <script>
-(function(){
-  var API="https://kreids888-admin.kreids.workers.dev";
-  var MO=["Jan","Feb","März","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
-  function fmt(d){var p=String(d||"").split("-");return p.length<3?"":(+p[2])+". "+MO[(+p[1])-1]+" "+p[0];}
-  function daysAgo(d){var t=Date.parse((d||"")+"T00:00:00");return isNaN(t)?999:(Date.now()-t)/86400000;}
-  fetch(API+"/api/news").then(function(r){return r.json();}).then(function(d){
-    var posts=(d&&d.posts)||[]; if(!posts.length) return;
-    var p=posts[0];
-    var card=document.getElementById("ntCard");
-    card.href="news.html#post-"+encodeURIComponent(p.id);
-    document.getElementById("ntTitle").textContent=p.title||"(ohne Titel)";
-    document.getElementById("ntDate").textContent=fmt(p.date);
-    var ex=p.excerpt||(p.body||"").replace(/[#*>!\[\]()]/g," ").replace(/\s+/g," ").trim().slice(0,160);
-    document.getElementById("ntEx").textContent=ex;
-    if(p.cover){document.getElementById("ntImg").src=p.cover;}else{card.classList.add("no-cover");}
-    if(daysAgo(p.date)<=7){document.getElementById("ntNew").hidden=false;}
-    document.getElementById("newsTeaser").style.display="";
-  }).catch(function(){});
-})();
-</script>
-<script>
-(function(){
-  var API="https://kreids888-admin.kreids.workers.dev";
-  function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-  function ytId(s){s=String(s||"").trim();var m=s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)||s.match(/^([\w-]{11})$/);return m?m[1]:"";}
-  function mdLinkify(s){var o="",i=0;while(true){var lb=s.indexOf("[",i);if(lb<0){o+=s.slice(i);break;}var rb=s.indexOf("](",lb);var rp=rb>=0?s.indexOf(")",rb+2):-1;if(rb<0||rp<0){o+=s.slice(i);break;}o+=s.slice(i,lb);var t=s.slice(lb+1,rb),u=s.slice(rb+2,rp);if(u.indexOf("http")===0)o+='<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';else o+=s.slice(lb,rp+1);i=rp+1;}return o;}
-  function mdInline(s){s=esc(s);var p=s.split("**"),r="";for(var i=0;i<p.length;i++){r+=(i%2?"<strong>"+p[i]+"</strong>":p[i]);}return mdLinkify(r);}
-  function mdRender(text){var NL=String.fromCharCode(10);var L=String(text||"").split(NL);var h="",para=[];function flush(){if(para.length){h+="<p>"+para.join("<br>")+"</p>";para=[];}}for(var i=0;i<L.length;i++){var t=L[i].trim();if(t===""){flush();continue;}if(t.indexOf("![")===0&&t.indexOf("](")>0&&t.charAt(t.length-1)===")"){var u=t.substring(t.indexOf("](")+2,t.length-1);flush();h+='<img src="'+esc(u)+'" alt="" loading="lazy">';continue;}if(t.substring(0,3)==="## "){flush();h+="<h3>"+mdInline(t.substring(3))+"</h3>";continue;}para.push(mdInline(t));}flush();return h;}
-  fetch(API+"/api/highlight").then(function(r){return r.json();}).then(function(d){
-    if(!d||d.active!==true) return;
-    var badge=document.getElementById("hlBadge");
-    if(d.badge){badge.textContent=d.badge;badge.hidden=false;}
-    document.getElementById("hlTitle").textContent=d.title||"";
-    var media=document.getElementById("hlMedia"),vid=ytId(d.video),hasMedia=false;
-    if(vid){media.innerHTML='<div class="hl-video"></div>';ytKlick(media.firstChild,vid,{title:"Highlight-Video"});hasMedia=true;}
-    else if(d.image){media.innerHTML='<img class="hl-img" src="'+esc(d.image)+'" alt="" loading="lazy">';hasMedia=true;}
-    if(!hasMedia) document.getElementById("hlGrid").classList.add("one-col");
-    document.getElementById("hlText").innerHTML=mdRender(d.text||"");
-    if(d.ctaLabel&&d.ctaUrl){var c=document.getElementById("hlCta");c.textContent=d.ctaLabel;c.href=d.ctaUrl;c.hidden=false;}
-    document.getElementById("highlight").style.display="";
-  }).catch(function(){});
+/* ===========================================================
+   F2F-Startseite: alle Inhalte kommen automatisch aus dem
+   Teamdashboard (Worker "kreids888-team", nur lesen).
+   Hier muss nichts gepflegt werden.
+   =========================================================== */
+(function () {
+  const API = "/api/team/public";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pad = n => String(n).padStart(2, "0");
+  const holen = p => fetch(API + p).then(r => r.json());
+  const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+  const SVG = {
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    live: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+  };
+
+  // ---- Einblenden beim Scrollen ----
+  const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("v"); io.unobserve(e.target); } }), { threshold: .08 }) : null;
+  document.querySelectorAll(".f2-in").forEach(el => io ? io.observe(el) : el.classList.add("v"));
+
+  // ---- Teammitglieder (Discord-Rollen Teamfahrer + Teamchef, ohne Bots) ----
+  const KADER_MAX = 12;
+  holen("/discord").then(d => {
+    if (!d.ok) { $("f2-dc").remove(); return; }
+    const frei = Math.max(0, KADER_MAX - d.members);
+    $("f2-s-mitgl").textContent = d.members; $("f2-s-frei").textContent = frei;
+    $("f2-dc-all").textContent = d.members; $("f2-dc-frei").textContent = frei;
+  }).catch(() => {});
+
+  // ---- Raceteam ----
+  holen("/raceteam").then(d => {
+    const team = (d.team || []);
+    $("f2-drivers").innerHTML = team.map(p => {
+      const nr = p.nr ? "#" + esc(p.nr) : "";
+      const bild = p.foto
+        ? `<img src="${esc(p.foto)}" alt="${esc(p.name)}" loading="lazy">`
+        : (p.avatar ? `<img class="f2-drv-ava" src="${esc(p.avatar)}" alt="${esc(p.name)}" loading="lazy">` : `<img class="f2-drv-logo" src="/team/bilder/f2f-logo.webp" alt="">`);
+      return `<article class="f2-drv">
+        <div class="f2-drv-img${p.foto ? " foto" : ""}">${bild}<span class="f2-drv-nr">${esc(p.nr || "")}</span>${nr ? `<span class="f2-drv-tag"><span>${nr}</span></span>` : ""}</div>
+        <div class="f2-drv-b"><b>${esc(p.name)}</b><small>${esc([p.klasse, p.auto].filter(Boolean).join(" · ") || "F2F Motorsport")}${p.land ? " · " + esc(p.land) : ""}</small>${p.text ? `<p>${esc(p.text)}</p>` : ""}</div>
+      </article>`;
+    }).join("");
+  }).catch(() => {});
+
+  // ---- Nächstes Event (aus dem Stintplaner) ----
+  holen("/stint").then(d => {
+    const box = $("f2-event"), e = d.event;
+    if (!e) { box.innerHTML = `<div class="f2-empty"><b>Nächster Einsatz in Planung</b>Die kommenden Rennen findest du unter Termine.</div>`; return; }
+    const tag = iso => { const [y, m, t] = iso.split("-"); return t + "." + m + "." + y; };
+    const wann = e.von ? (e.bis && e.bis !== e.von ? tag(e.von) + " – " + tag(e.bis) : tag(e.von)) : new Date(e.start).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
+    const zeit = ms => { const x = new Date(ms); return pad(x.getHours()) + ":" + pad(x.getMinutes()); };
+    const laenge = e.mode === "runden" ? e.runden + " Runden" : (e.dauerMin % 60 ? Math.floor(e.dauerMin / 60) + " h " + (e.dauerMin % 60) + " min" : e.dauerMin / 60 + " Stunden");
+    const starts = e.zeiten && e.zeiten.length ? "Startzeiten " + e.zeiten.join(" · ") : "Start " + zeit(e.start) + " Uhr";
+    const autos = (e.cars || []).map(c => {
+      const fahrer = (c.drivers || []).map(x => typeof x === "string" ? x : (x && (x.name || x.fahrer)) || "").filter(Boolean);
+      return `<div class="f2-car"><b>${esc(c.name || "F2F Motorsport")}</b><small>${esc(c.carName || "")}</small>${fahrer.length ? `<div class="drv">${fahrer.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>`;
+    }).join("");
+    box.innerHTML = `<div class="f2-event">
+      <div class="f2-ev-main">
+        <div class="f2-ev-track">${SVG.flag}<span>${esc(e.track || "Strecke folgt")}</span></div>
+        <div class="f2-ev-name">${esc(e.name)}</div>
+        <div class="f2-chips"><span class="f2-chip">${SVG.cal}${esc(wann)}</span><span class="f2-chip">${SVG.clock}${esc(starts)}</span><span class="f2-chip">${SVG.flag}${esc(laenge)}</span></div>
+        ${autos ? `<div class="f2-cars">${autos}</div>` : ""}
+      </div>
+      <div class="f2-ev-side" id="f2-ev-side"></div>
+    </div>`;
+    const side = $("f2-ev-side");
+    const tick = () => {
+      const jetzt = Date.now(), rest = e.start - jetzt;
+      if (rest > 0) {
+        const t = Math.floor(rest / 864e5), h = Math.floor(rest / 36e5) % 24, m = Math.floor(rest / 6e4) % 60, s = Math.floor(rest / 1e3) % 60;
+        side.innerHTML = `<span class="lbl">Start in</span><div class="f2-cd">${[[t, "Tage"], [h, "Std"], [m, "Min"], [s, "Sek"]].map(([v, l]) => `<div><b>${pad(v)}</b><small>${l}</small></div>`).join("")}</div>`;
+        return;
+      }
+      if (e.ende && jetzt < e.ende) {
+        if (!side.dataset.live) {
+          side.dataset.live = "1";
+          side.innerHTML = `<span class="lbl">Rennen</span><div class="f2-running"><i></i>Läuft gerade</div><a class="f2-btn red" href="/live.html"><span>${SVG.live}Live-Timing</span></a>`;
+          $("f2-live").hidden = false; $("f2-live-t").textContent = "Live · " + e.name;
+        }
+        return;
+      }
+      side.innerHTML = `<span class="lbl">Rennen</span><div class="f2-running">Beendet</div>`;
+      clearInterval(ti);
+    };
+    const ti = setInterval(tick, 1000); tick();
+  }).catch(() => { $("f2-event").innerHTML = ""; });
+
+  // ---- Termine (Rennkalender) ----
+  holen("/kalender").then(d => {
+    const list = (d.entries || []).slice(0, 6);
+    $("f2-s-rennen").textContent = (d.entries || []).length;
+    $("f2-termine").innerHTML = list.length ? list.map(e => `
+      <div class="f2-term">
+        <div class="f2-date"><b>${e.date.slice(8, 10)}</b><small>${MON[+e.date.slice(5, 7) - 1]}</small></div>
+        <div class="f2-term-m"><b>${esc(e.title)}</b><small>${esc(new Date(e.date + "T12:00").toLocaleDateString("de-DE", { weekday: "long" }))}${e.type ? " · " + esc(e.type) : ""}</small></div>
+        <span class="t">${e.time ? esc(e.time) : ""}</span>
+      </div>`).join("") : '<div class="f2-box-f">Gerade keine Termine eingetragen.</div>';
+  }).catch(() => { $("f2-termine").innerHTML = '<div class="f2-box-f">Termine gerade nicht erreichbar.</div>'; });
+
+  // ---- Teamrekorde (Garage 61) ----
+  const fmtLap = s => { s = Number(s) || 0; const m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(3); };
+  const vor = iso => {
+    const m = (Date.now() - Date.parse(iso)) / 6e4;
+    if (m < 60) return "vor " + Math.max(1, Math.round(m)) + " Min.";
+    if (m < 1440) return "vor " + Math.round(m / 60) + " Std.";
+    const t = Math.round(m / 1440); return t === 1 ? "gestern" : "vor " + t + " Tagen";
+  };
+  holen("/bestzeiten").then(d => {
+    const laps = d.laps || [];
+    if (!d.ready || !laps.length) { $("f2-rekorde").innerHTML = '<div class="f2-box-f">Noch keine Bestzeiten in den letzten 30 Tagen.</div>'; return; }
+    $("f2-rec-live").hidden = false;
+    $("f2-rekorde").innerHTML = laps.slice(0, 6).map(l => {
+      const m = String(l.track || "").match(/^(.*?)\s*\((.*)\)$/);
+      const neu = Date.now() - Date.parse(l.startTime) < 2 * 864e5;
+      return `<div class="f2-rec">
+        <span class="tr">${esc(m ? m[1] : l.track)}${neu ? '<span class="f2-neu">NEU</span>' : ""}</span><span class="lap">${fmtLap(l.time)}</span>
+        <span class="who"><b>${esc(l.driver)}</b> · ${esc(l.car)}</span><span class="when">${vor(l.startTime)}</span>
+      </div>`;
+    }).join("");
+  }).catch(() => { $("f2-rekorde").innerHTML = '<div class="f2-box-f">Bestzeiten gerade nicht erreichbar.</div>'; });
+
+  // ---- Neueste Team-News ----
+  holen("/news").then(d => {
+    const n = d.news; if (!n) return;
+    $("f2-news-t").textContent = n.title;
+    $("f2-news-d").textContent = "Team News · " + new Date(n.created).toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" });
+    if (n.image) $("f2-news").style.setProperty("--nb", "url('" + n.image.replace(/'/g, "%27") + "')");
+    $("news").hidden = false; $("news").classList.add("v");
+  }).catch(() => {});
 })();
 </script>
 </body>
