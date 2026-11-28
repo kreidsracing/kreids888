@@ -378,7 +378,7 @@
       }).join("");
     }).catch(() => {});
 
-    // Nächste Events aus dem Rennkalender (kreids888-Dashboard)
+    // Nächste Events aus dem Rennkalender (F2F-Dashboard)
     fetch(API + "/public/kalender").then(r => r.json()).then(d => {
       const el = document.getElementById("tp-events");
       if (!el) return;
@@ -564,7 +564,7 @@
             ${ME.panels.stint ? `<div class="td-evnav" id="td-evnav">${evNavHtml(id)}</div>` : link("abwesend", "clock", "Abwesenheiten")}
             ${training && !gast ? `<div class="td-nav-h">Training</div>${training}` : ""}
             ${gast ? "" : `<div class="td-nav-h">Team</div>${SECTIONS.map(s => link(s.id, s.icon, s.label)).join("")}${ME.panels.links ? link("links", "link", "Links") : ""}`}
-            ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<a class="td-link" href="https://kreids888-admin.kreids.workers.dev/" target="_blank" rel="noopener">${ICONS.ext}<span>kreids888-Dashboard</span></a>` : ""}
+            ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<a class="td-link" href="https://admin.f2f-motorsport.com/" target="_blank" rel="noopener">${ICONS.ext}<span>F2F-Dashboard</span></a>` : ""}
           </nav>
         </aside>
         <div class="td-main" id="td-main"></div>
@@ -1240,7 +1240,7 @@
     const tag = (iso) => new Date(iso).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
     const heute = new Date().toISOString().slice(0, 10);
     box.innerHTML = `
-      <p class="tm-muted" style="margin-bottom:12px">Alle kommenden Termine aus deinem Rennkalender (<a class="ka-link" href="https://kreids888-admin.kreids.workers.dev/" target="_blank" rel="noopener">kreids888-Dashboard</a>) und deine eigenen F2F-Einträge. Mit einem Klick legt der Bot daraus ein Discord-Event auf dem F2F-Server an.</p>
+      <p class="tm-muted" style="margin-bottom:12px">Alle kommenden Termine aus deinem Rennkalender (<a class="ka-link" href="https://admin.f2f-motorsport.com/" target="_blank" rel="noopener">F2F-Dashboard</a>) und deine eigenen F2F-Einträge. Mit einem Klick legt der Bot daraus ein Discord-Event auf dem F2F-Server an.</p>
       <div class="ta-list ka-list">${d.entries.length ? d.entries.map(e => `
         <div class="ka-row" data-key="${esc(e.key)}">
           <div class="ka-date"><b>${tag(e.at)}</b><small>${esc(e.time || "")} Uhr</small></div>
@@ -1947,7 +1947,7 @@
         <div class="tm-row"><div class="lbl">Admin-Rollen<small>sehen alles + diese Seite</small></div>${picker("adminRoles")}</div>
         ${Array.isArray(cfg.gastRoles) ? `<div class="tm-row"><div class="lbl">Gast-Rollen<small>Gastfahrer: sehen nur Events, Spotting und Stintplaner</small></div>${picker("gastRoles")}</div>
         <p class="hint">Gastfahrer dürfen sich einloggen und im Stintplaner alles, was ein Fahrer darf. Sie sehen kein Start, Training, Team News, Mein Profil, Links und keine Abwesenheiten und stehen nicht bei den Fahrerprofilen. Wer auch eine Team-Rolle hat, zählt als Teammitglied.</p>`
-        : '<p class="hint">Gast-Rollen (Gastfahrer sehen nur Events, Spotting und Stintplaner) gibt es erst, wenn der Server „kreids888-team“ auf dem neuen Stand ist.</p>'}
+        : '<p class="hint">Gast-Rollen (Gastfahrer sehen nur Events, Spotting und Stintplaner) gibt es erst, wenn der Team-Server auf dem neuen Stand ist.</p>'}
       </div>
 
       <div class="tm-box">
@@ -2042,7 +2042,7 @@
 
       <div class="tm-box">
         <h5>Renn-Erinnerungen</h5>
-        <p class="hint">Der Bot erinnert in Discord an jedes Rennen aus deinem Rennkalender (kreids888-Dashboard) – 24 Stunden und 1 Stunde vorher.</p>
+        <p class="hint">Der Bot erinnert in Discord an jedes Rennen aus deinem Rennkalender (F2F-Dashboard) – 24 Stunden und 1 Stunde vorher.</p>
         <div class="tm-row"><div class="lbl">Erinnerungen</div>
           <div style="display:flex;flex-direction:column;gap:12px">
             <label class="tm-switch"><input type="checkbox" id="rm-on" ${cfg.reminders.enabled ? "checked" : ""}><span class="s"></span>An</label>

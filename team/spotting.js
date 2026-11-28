@@ -1,7 +1,7 @@
 /* ===========================================================
    SPOTTING  Flag to Flag Motorsport
    Live-Ansicht laufender Rennen. Die Daten schicken F2F Overlay bzw.
-   die kreids888 Toolbox (spotting.py) alle 2 s über den Worker
+   die F2F Toolbox (spotting.py) alle 2 s über den Worker
    (Durable Object pro Rennen). Jeder wählt selbst, welches Rennen er
    ansieht – drei Leute in drei Rennen = drei Einträge.
    Live-Ansicht aus Fenstern: am Titel ziehen = verschieben, an jedem Rand
@@ -27,7 +27,7 @@
   const istF2F = (a, st) => !!a && ((st.ich && a.i === st.ich.idx) || (Array.isArray(st.f2f) && st.f2f.includes(a.i)) || (st.session.meineTeams || []).includes(a.team) || /\bf2f\b|flag ?to ?flag/i.test(a.team || ""));
   const TYP = { "Race": "Rennen", "Lone Qualify": "Quali", "Open Qualify": "Quali", "Qualify": "Quali", "Practice": "Training", "Lone Practice": "Training", "Warmup": "Warm-up", "Offline Testing": "Testfahrt" };
 
-  const HINWEIS = `<div class="spt-hinweis"><b>So kommen Rennen hierher:</b> Wer fährt, braucht <b>F2F Overlay</b> (oder die kreids888 Toolbox) offen und oben rechts mit <b>„Mit F2F verbinden"</b> angemeldet. Dann erscheint die Session hier automatisch, auch wenn mehrere von euch gleichzeitig in verschiedenen Rennen sind. Sprit und Strategie sieht man nur, wenn der Fahrer am Steuer das Programm laufen hat. Welche Sessions hier erscheinen (Teamrennen, Einzelrennen, Offline-Testfahrten), legt der Admin fest.</div>`;
+  const HINWEIS = `<div class="spt-hinweis"><b>So kommen Rennen hierher:</b> Wer fährt, braucht <b>F2F Overlay</b> (oder die F2F Toolbox) offen und oben rechts mit <b>„Mit F2F verbinden"</b> angemeldet. Dann erscheint die Session hier automatisch, auch wenn mehrere von euch gleichzeitig in verschiedenen Rennen sind. Sprit und Strategie sieht man nur, wenn der Fahrer am Steuer das Programm laufen hat. Welche Sessions hier erscheinen (Teamrennen, Einzelrennen, Offline-Testfahrten), legt der Admin fest.</div>`;
 
   /* ---------------- Fenster und Anordnung ---------------- */
   const FENSTER = [
