@@ -100,7 +100,7 @@
             <li>Das Dashboard öffnet sich, das Symbol erscheint unten rechts – fertig.</li>
           </ol>
           ${info.ready && info.notes ? `<div class="kt-notes"><b>Neu in v${C.esc(info.version)}:</b> ${C.esc(info.notes)}</div>` : ""}
-          <p class="tm-muted" style="margin-top:10px">Fragt der Browser, ob <b>kreids888.com</b> auf Geräte im lokalen Netzwerk zugreifen darf: <b>Erlauben</b> – damit spricht das Dashboard mit dem Helfer auf deinem PC.</p>
+          <p class="tm-muted" style="margin-top:10px">Fragt der Browser, ob <b>f2f-motorsport.com</b> auf Geräte im lokalen Netzwerk zugreifen darf: <b>Erlauben</b> – damit spricht das Dashboard mit dem Helfer auf deinem PC.</p>
         </div>
       </div>`;
     document.getElementById("kt-retry").onclick = () => mount(root, C);
@@ -2370,7 +2370,7 @@
       ["Helfer starten", "Beim ersten Mal mit start.bat im Trainer-Ordner. Danach reicht der Knopf „Helfer starten“ im Dashboard oder ein Doppelklick auf start.bat."],
       ["Beenden", "Rechtsklick auf das Symbol unten rechts → „Beenden“, oder hier oben „Helfer beenden“."],
       ["Login", "Der Trainer läuft nur für F2F-Fahrer mit Trainer-Rolle. Das Dashboard verbindet den Helfer automatisch mit deinem Discord-Login. Ohne Internet läuft er bis zu 7 Tage weiter."],
-      ["Browser-Frage", "Fragt der Browser, ob kreids888.com auf Geräte im lokalen Netzwerk zugreifen darf: Erlauben – sonst kann das Dashboard nicht mit dem Helfer sprechen."],
+      ["Browser-Frage", "Fragt der Browser, ob f2f-motorsport.com auf Geräte im lokalen Netzwerk zugreifen darf: Erlauben – sonst kann das Dashboard nicht mit dem Helfer sprechen."],
       ["Tab offen lassen?", "Nein. Coach und Töne laufen im Helfer weiter, auch wenn du das Dashboard schließt. Das Dashboard brauchst du nur zum Einstellen."],
     ]],
     ["Live-Coach · Referenzrunde", [

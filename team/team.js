@@ -325,7 +325,7 @@
         <div class="tp-join-card">
           <img src="${IMG}f2f-logo.webp" alt="F2F Motorsport" width="96" height="96">
           <b>F2F Motorsport</b>
-          <div class="tp-join-stats" id="tp-join-stats"><span><i class="on"></i><em id="tp-dc-on">…</em> online</span><span><i></i><em id="tp-dc-all">…</em> Mitglieder</span></div>
+          <div class="tp-join-stats" id="tp-join-stats"><span><em id="tp-dc-all">…</em> Teammitglieder</span><span>noch <em id="tp-dc-on">…</em> Plätze frei</span></div>
           <a class="tp-join-btn" href="${JOIN_URL}" target="_blank" rel="noopener">${ICONS.discord}<span>Jetzt bewerben</span></a>
           <small>Plätze sind begrenzt: maximal 10 bis 12 Fahrer.</small>
         </div>
@@ -335,7 +335,7 @@
     fetch(API + "/public/discord").then(r => r.json()).then(d => {
       if (!d.ok) { const el = document.getElementById("tp-join-stats"); if (el) el.remove(); return; }
       const a = document.getElementById("tp-dc-on"), b = document.getElementById("tp-dc-all");
-      if (a) a.textContent = d.online;
+      if (a) a.textContent = Math.max(0, 12 - d.members); // freie Plätze (Kader max. 12)
       if (b) b.textContent = d.members;
     }).catch(() => {});
 
