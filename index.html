@@ -415,7 +415,7 @@
   // ---- Termine (Rennkalender) ----
   holen("/kalender").then(d => {
     const list = (d.entries || []).slice(0, 6);
-    $("f2-s-rennen").textContent = (d.entries || []).length;
+    $("f2-s-rennen").textContent = d.total ?? (d.entries || []).length; // alle kommenden Rennen, nicht nur die 6 der Liste
     $("f2-termine").innerHTML = list.length ? list.map(e => `
       <div class="f2-term">
         <div class="f2-date"><b>${e.date.slice(8, 10)}</b><small>${MON[+e.date.slice(5, 7) - 1]}</small></div>
