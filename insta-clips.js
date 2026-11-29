@@ -723,7 +723,7 @@
   const camStill = (c, qt) => Array.isArray(c.camAus) && qt != null && c.camAus.some(r => qt >= r.ab - 0.001 && qt < r.bis);   // Stelle im Clip, an der das Rennbild selbst die Cam zeigt (Toolbox: „Nur Cam“)
   const camBild = c => ({ x: 0, y: 0, z: 1, ...(c.camTf || {}) });
   function lage(c, tv) {
-    const fe = c.fenster || {}, max = tv ? FENSTER_MAX.tv : FENSTER_MAX.neon, basis = tv ? 730 : 690, fw = kl(Math.round(fe.w || 1000), 360, 1040);
+    const fe = c.fenster || {}, max = tv ? FENSTER_MAX.tv : FENSTER_MAX.neon, basis = tv ? 730 : 690, fw = kl(Math.round(fe.w || 1000), 360, B);
     let fh = kl(Math.round(fe.h || 562), 280, max), extra = 0, camW = 0, camH = 0;
     const pl = !tv && camStapel(c) ? camPlatz(c) : 'aus', s = kl(camBox(c).s, 0.6, 1.8);   // 📷 Cam unter dem Rennbild: das Rennbild wird so flach, dass beides passt
     if (pl === 'unten') { camW = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; camH = Math.round(camW * 9 / 16); extra = CAM_LUECKE + camH; fh = Math.max(280, Math.min(fh, max - extra)); }
@@ -3808,9 +3808,9 @@
     return `<div class="kc-bildpanel">
       <div class="kc-bildkopf">🖐 Video in der Vorschau ziehen = verschieben${jeClip ? '<span class="kc-dim"> (der Clip, auf den du tippst; Größe je Clip in Schritt 3)</span>' : ''}</div>
       ${jeClip ? '' : `<label class="kc-feld">Video-Größe <b data-c="bild-z-wert">${Math.round(z * 100)} %</b><input type="range" min="0.5" max="3" step="0.01" value="${z}" data-c="bild-z"></label>`}
-      ${fenster ? `<label class="kc-feld">Fenster-Breite <b data-c="fenster-w-wert">${L.fw}</b><input type="range" min="360" max="1040" step="10" value="${L.fw}" data-c="fenster-w"></label>
+      ${fenster ? `<label class="kc-feld">Fenster-Breite <b data-c="fenster-w-wert">${L.fw}</b><input type="range" min="360" max="1080" step="10" value="${L.fw}" data-c="fenster-w"></label>
       <label class="kc-feld">Fenster-Höhe <b data-c="fenster-h-wert">${L.fh}</b><input type="range" min="280" max="${tv ? FENSTER_MAX.tv : FENSTER_MAX.neon}" step="10" value="${L.fh}" data-c="fenster-h"></label>` : ''}
-      <div class="kc-knoepfe">${fenster ? '<button type="button" class="btn ki-k" data-c="fenster-auto">▣ Fenster ans Video anpassen</button>' : ''}<button type="button" class="btn ki-k" data-c="bild-reset">↺ Zurücksetzen</button></div>
+      <div class="kc-knoepfe">${fenster ? '<button type="button" class="btn ki-k" data-c="fenster-auto">▣ Fenster ans Video anpassen</button><button type="button" class="btn ki-k" data-c="fenster-voll" title="Video über die ganze Breite, nichts abgeschnitten">⛶ Vollbild</button>' : ''}<button type="button" class="btn ki-k" data-c="bild-reset">↺ Zurücksetzen</button></div>
     </div>`;
   }
   function videoMasse(src) {   // Seitenverhältnis des Clips (aus der laufenden Vorschau)
@@ -4303,6 +4303,12 @@
     if (a === 'stil' && c) { c.stil = b.dataset.wert; zeichnen(); return; }
     if (a === 'stil-wuerfeln' && c) { c.stil = stilNeu(stilVon(c)); zeichnen(); return; }
     if (a === 'ton') { VOR.ton = !VOR.ton; if (VOR.vid) VOR.vid.muted = !VOR.ton; b.textContent = VOR.ton ? '🔊' : '🔇'; return; }
+    if (a === 'fenster-voll' && c) {   // NEU 29.11.2026: Vollbild = Fenster über die ganze Breite, Höhe nach dem Video, Video ganz drin
+      const v = vorlage(c), src = v.mehr === 'top3' ? quelleUnter(c, B / 2, 900).src : c, mm = videoMasse(src), maxH = c.look === 'tv' ? FENSTER_MAX.tv : FENSTER_MAX.neon, ar = mm.w / mm.h;
+      let w = B, h = Math.round(B / ar); if (h > maxH) { h = maxH; w = Math.round(maxH * ar); }
+      c.fenster = { w: kl(w, 360, B), h: kl(h, 280, maxH) }; for (const x of quellenVon(c)) x.bild = null;
+      zeichnen(); return;
+    }
     if (a === 'fenster-auto' && c) {   // Fenster bekommt die Form vom Video, Video wieder ganz drin
       const v = vorlage(c), src = v.mehr === 'top3' ? quelleUnter(c, B / 2, 900).src : c, mm = videoMasse(src), maxH = c.look === 'tv' ? FENSTER_MAX.tv : FENSTER_MAX.neon, ar = mm.w / mm.h;
       let w = 1000, h = Math.round(1000 / ar); if (h > maxH) { h = maxH; w = Math.round(maxH * ar); }
