@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Flag to Flag Motorsport · iRacing Team</title>
 <meta name="description" content="Flag to Flag Motorsport (F2F) ist ein iRacing Team für Ligen und Endurance in GT3 und Prototypen. Raceteam, nächstes Event, Termine und Bewerbung über Discord.">
 <meta name="theme-color" content="#0b0b0c">
@@ -26,7 +26,8 @@
   --c:"Barlow Condensed","Arial Narrow",sans-serif;--b:"Barlow",system-ui,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--b);-webkit-font-smoothing:antialiased;overflow-x:clip}
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--text);font-family:var(--b);-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit;text-decoration:none}
 img{max-width:100%}
 [hidden]{display:none !important}
@@ -54,11 +55,14 @@ img{max-width:100%}
 
 /* ---------- Kopf (bleibt oben) ---------- */
 .top{position:sticky;top:0;z-index:50}
-.info{background:#000;border-bottom:1px solid rgba(255,255,255,.06)}
-.info .wrap{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:8px;font-family:var(--c);font-weight:600;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--soft);white-space:nowrap;overflow:hidden}
+.info{position:relative;background:linear-gradient(90deg,#4a050b 0%,#1c0205 45%,#050505 100%);border-bottom:1px solid rgba(217,18,31,.55);box-shadow:0 0 18px rgba(217,18,31,.35)}
+.info .wrap{display:flex;align-items:center;gap:12px;padding-top:9px;padding-bottom:9px;font-family:var(--c);font-weight:600;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden}
+.info b{font-weight:700;text-shadow:0 0 12px rgba(255,80,90,.55)}
+.info .tagn{flex:none;background:var(--red);color:#fff;font-weight:700;padding:3px 10px;letter-spacing:.16em;box-shadow:0 0 14px rgba(217,18,31,.85),0 0 30px rgba(217,18,31,.4)}
 .info .wrap>span:last-child{overflow:hidden;text-overflow:ellipsis}
-.info .dot{background:var(--red)}
-.info .live{color:#fff;background:var(--red);padding:2px 8px;letter-spacing:.14em}
+.info .dot{background:#ff2b38;box-shadow:0 0 8px #ff2b38,0 0 16px rgba(255,43,56,.8);animation:puls 1.6s ease-in-out infinite}
+@keyframes puls{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.75)}}
+.info .live{color:#fff;background:var(--red);padding:3px 10px;letter-spacing:.14em;box-shadow:0 0 14px rgba(217,18,31,.85),0 0 30px rgba(217,18,31,.4);animation:puls 1.6s ease-in-out infinite}
 .nav{background:rgba(11,11,12,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
 .nav .wrap{display:flex;align-items:center;gap:10px 36px;padding-top:12px;padding-bottom:12px}
 .brand{display:flex;align-items:center;gap:12px;flex:none}
@@ -67,6 +71,11 @@ img{max-width:100%}
 .brand small{display:block;font-weight:600;font-size:11px;letter-spacing:.42em;color:var(--red2)}
 .links{display:flex;flex-wrap:wrap;gap:6px 28px;flex:1;font-family:var(--c);font-weight:600;font-size:15px;letter-spacing:.14em;text-transform:uppercase}
 .nav .btn{padding:11px 20px;font-size:14px;letter-spacing:.14em}
+.nav .btn-red{position:relative;overflow:hidden;isolation:isolate;animation:glow 2.4s ease-in-out infinite}
+.nav .btn-red::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:glanz 3.2s ease-in-out infinite;z-index:-1}
+.nav .btn-red:hover{animation:none;box-shadow:0 0 26px rgba(255,43,56,.95),0 0 60px rgba(217,18,31,.55)}
+@keyframes glow{0%,100%{box-shadow:0 0 8px rgba(217,18,31,.55),0 0 0 rgba(217,18,31,0)}50%{box-shadow:0 0 22px rgba(255,43,56,.95),0 0 46px rgba(217,18,31,.5)}}
+@keyframes glanz{0%,55%{left:-60%}85%,100%{left:130%}}
 .burger{display:none;margin-left:auto;background:none;border:1px solid rgba(255,255,255,.3);color:#fff;font-family:var(--c);font-weight:600;font-size:14px;letter-spacing:.16em;text-transform:uppercase;padding:9px 14px;cursor:pointer}
 .chkline{height:6px;background-size:6px 6px;opacity:.16}
 @media(max-width:900px){
@@ -76,18 +85,40 @@ img{max-width:100%}
   .top.open .links a{padding:12px 0;border-top:1px solid var(--line)}
   .top.open .nav .btn{display:inline-flex;order:4;margin:6px 0 6px}
   .nav .wrap{flex-wrap:wrap}
+  /* Handy: Leiste immer unten */
+  .top{position:fixed;top:auto;left:0;right:0;bottom:0;display:flex;flex-direction:column}
+  .top .chkline{order:0}.top .info{order:1}.top .nav{order:2}
+  .nav{border-bottom:0;padding-bottom:env(safe-area-inset-bottom);max-height:85vh;overflow:auto}
+  .top.open .links{order:-2;padding:4px 0 8px}
+  .top.open .links a{border-top:0;border-bottom:1px solid var(--line)}
+  .top.open .nav .btn{order:-1;margin:4px 0 12px}
+  body{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
+  .nav .wrap{gap:10px;padding-top:10px;padding-bottom:10px}
+  .nav .btn{display:inline-flex;order:2;margin-left:auto;padding:10px 14px;font-size:13px}
+  .burger{order:3;margin-left:0}
+  .top.open .nav .btn{display:inline-flex;order:2;margin:0 0 0 auto}
+  .info .wrap{font-size:13px;gap:10px}
 }
+@media(max-width:520px){.nav .brand span{display:none}.info .tagn{padding:2px 7px}}
+
+/* ---------- Festes Hintergrundbild, alles läuft darüber ---------- */
+.bg{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;overflow:hidden;background:#111}
+.bg img{width:100%;height:100%;object-fit:cover;object-position:40% 70%;}
+@media(max-width:860px){.bg img{object-position:38% 62%}}
+.bg img{animation:kb 22s ease-out both}
+.dunkel{position:relative}
+.dunkel::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:rgba(11,11,12,.86);z-index:-1;pointer-events:none}
 
 /* ---------- Hero ---------- */
-.hero-img{position:relative;overflow:hidden;aspect-ratio:16/9;background:#111}
-.hero-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:40% 70%;animation:kb 22s ease-out both}
+.hero-img{position:relative;overflow:hidden;aspect-ratio:16/9}
 @keyframes kb{from{transform:scale(1.08)}to{transform:scale(1)}}
-.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,12,.88) 0%,rgba(11,11,12,.55) 24%,rgba(11,11,12,0) 46%,rgba(11,11,12,0) 70%,var(--bg) 100%)}
+.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,12,.88) 0%,rgba(11,11,12,.55) 24%,rgba(11,11,12,0) 46%,rgba(11,11,12,0) 70%,rgba(11,11,12,.86) 100%)}
 .hero-t{position:relative;z-index:2;text-align:center;padding:clamp(40px,6vw,90px) 24px 0}
 .hero-t .kick{font-family:var(--c);font-weight:600;font-size:14px;letter-spacing:.32em;text-transform:uppercase;color:#d6d6d8}
 .hero-t h1{margin:14px 0 0;font-family:var(--c);font-weight:700;font-size:clamp(56px,9vw,136px);line-height:.86;letter-spacing:.005em;text-transform:uppercase;text-shadow:0 10px 50px rgba(0,0,0,.5)}
 .hero-t .ms{margin-top:12px;font-family:var(--c);font-weight:600;font-size:clamp(16px,1.8vw,24px);letter-spacing:.6em;padding-left:.6em;text-transform:uppercase;color:var(--red2)}
 .hero-b{position:relative;z-index:3;margin-top:-110px}
+.hero-b::before{top:110px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:rgba(18,18,20,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-top:2px solid var(--red)}
 .stats>div{padding:24px 28px;border-left:1px solid var(--line)}
 .stats>div:first-child{border-left:0}
@@ -103,7 +134,7 @@ img{max-width:100%}
 .news .tiny{color:var(--red2)}
 .news b{font-weight:600;font-size:16px}
 @media(max-width:860px){
-  .hero-img{aspect-ratio:4/5}
+  .hero-img{aspect-ratio:auto;height:82svh;min-height:520px}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats>div:nth-child(3){border-left:0}
   .stats>div:nth-child(n+3){border-top:1px solid var(--line)}
@@ -111,9 +142,8 @@ img{max-width:100%}
 }
 
 /* ---------- Nächstes Event ---------- */
-.event{position:relative;margin-top:120px;padding:120px 0;overflow:hidden}
-.event>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:.26}
-.event::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--bg) 0%,rgba(11,11,12,.35) 30%,rgba(11,11,12,.55) 70%,var(--bg) 100%),linear-gradient(90deg,var(--bg) 0%,rgba(11,11,12,.15) 70%)}
+.event{position:relative;padding:240px 0 120px;overflow:hidden}
+.event::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,12,.86) 0%,rgba(11,11,12,.3) 35%,rgba(11,11,12,.45) 70%,rgba(11,11,12,.86) 100%),linear-gradient(90deg,rgba(11,11,12,.55) 0%,rgba(11,11,12,0) 70%)}
 .event .wrap{position:relative;z-index:2}
 .ev-row{display:flex;flex-wrap:wrap;gap:50px 70px;align-items:flex-end}
 .ev-main{flex:1 1 560px;min-width:0}
@@ -145,19 +175,27 @@ img{max-width:100%}
 .card{position:relative;overflow:hidden;background:var(--panel);border:1px solid rgba(255,255,255,.08);transition:border-color .3s,transform .3s}
 .card:hover{border-color:rgba(217,18,31,.7);transform:translateY(-4px)}
 .card::before{content:"";position:absolute;left:0;top:0;width:40px;height:3px;background:var(--red);z-index:2}
-.card-img{position:relative;aspect-ratio:4/3;overflow:hidden;background:linear-gradient(160deg,#1e1f23,#0f0f11)}
-.card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card-img{position:relative;aspect-ratio:4/5;overflow:hidden;background:linear-gradient(160deg,#1e1f23,#0f0f11)}
+.card-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.card-img img.fill{object-fit:cover;filter:blur(22px) brightness(.5);transform:scale(1.15)}
 .card-img .ini{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--c);font-weight:700;font-size:76px;letter-spacing:.04em;color:rgba(255,255,255,.13)}
-.card-img::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--panel) 0%,rgba(18,18,20,0) 48%)}
-.card-img .nr{position:absolute;right:18px;bottom:4px;z-index:2;font-family:var(--c);font-weight:700;font-size:84px;line-height:.8;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.6)}
-.card:hover .nr{-webkit-text-stroke-color:var(--red)}
+.card-b .nr{display:block;font-family:var(--c);font-weight:700;font-size:16px;letter-spacing:.14em;color:var(--red2);margin-bottom:6px}
 .card-b{padding:18px 24px 26px}
 .card-b .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .card-b h3{margin:0;font-family:var(--c);font-weight:700;font-size:28px;line-height:1;text-transform:uppercase}
 .chip{font-family:var(--c);font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:5px 9px;border:1px solid rgba(255,255,255,.2);white-space:nowrap}
 .card-b .car{font-size:14px;color:var(--muted);margin-top:8px}
 .card-b p{margin:14px 0 0;font-size:15px;line-height:1.55;color:var(--soft);white-space:pre-line}
-.free{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:26px 28px;border:1px solid rgba(217,18,31,.6);background:linear-gradient(90deg,rgba(217,18,31,.16),rgba(217,18,31,0) 70%);transition:background .25s}
+.free{position:relative;isolation:isolate;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:26px 28px;border:1px solid rgba(217,18,31,.6);background:linear-gradient(90deg,rgba(217,18,31,.22),rgba(217,18,31,.04) 70%);transition:background .25s;animation:freiglow 2.6s ease-in-out infinite}
+@property --w{syntax:"<angle>";inherits:false;initial-value:0deg}
+.free::before{content:"";position:absolute;inset:-1px;padding:2px;background:conic-gradient(from var(--w),transparent 0 70%,rgba(255,60,70,.2) 78%,#ff2b38 92%,#fff 95%,transparent 96%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:umlauf 3.5s linear infinite;pointer-events:none}
+.free::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,transparent 30%,rgba(255,60,70,.18) 50%,transparent 70%) -100% 0/200% 100% no-repeat;animation:streif 4s ease-in-out infinite;pointer-events:none}
+.free span svg{animation:schub 1.4s ease-in-out infinite}
+.free b{text-shadow:0 0 18px rgba(255,43,56,.55)}
+@keyframes umlauf{to{--w:360deg}}
+@keyframes freiglow{0%,100%{box-shadow:0 0 0 rgba(217,18,31,0)}50%{box-shadow:0 0 28px rgba(217,18,31,.45),inset 0 0 24px rgba(217,18,31,.12)}}
+@keyframes streif{0%,30%{background-position:-100% 0}80%,100%{background-position:200% 0}}
+@keyframes schub{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
 .free:hover{background:linear-gradient(90deg,rgba(217,18,31,.28),rgba(217,18,31,0) 80%)}
 .free b{display:block;font-family:var(--c);font-weight:700;font-size:30px;line-height:1;text-transform:uppercase}
 .free small{display:block;font-size:16px;color:var(--body);margin-top:8px}
@@ -222,9 +260,8 @@ img{max-width:100%}
 .vals p{margin:0;font-size:16px;line-height:1.6;color:var(--body)}
 
 /* ---------- Mitglied werden ---------- */
-.join{position:relative;margin-top:150px;padding:140px 0;overflow:hidden}
-.join>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 60%;opacity:.4}
-.join::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--bg) 0%,rgba(11,11,12,.88) 42%,rgba(11,11,12,.45) 100%),linear-gradient(180deg,var(--bg) 0%,rgba(11,11,12,0) 20%,rgba(11,11,12,0) 80%,var(--bg) 100%)}
+.join{position:relative;padding:290px 0 140px;overflow:hidden}
+.join::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,11,12,.8) 0%,rgba(11,11,12,.6) 42%,rgba(11,11,12,.25) 100%),linear-gradient(180deg,rgba(11,11,12,.86) 0%,rgba(11,11,12,0) 30%,rgba(11,11,12,0) 80%,rgba(11,11,12,.95) 100%)}
 .join .wrap{position:relative;z-index:2}
 .join .lead{max-width:60ch;margin:24px 0 0;font-size:19px;line-height:1.6;color:var(--soft)}
 .steps{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px 30px}
@@ -257,6 +294,7 @@ img{max-width:100%}
 </head>
 <body>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<div class="bg" aria-hidden="true"><img src="/team/bilder/f2f-eau-rouge.webp" alt="" width="2560" height="1440" fetchpriority="high"></div>
 
 <!-- ===== KOPF: bleibt beim Scrollen oben ===== -->
 <div class="top" id="kopf">
@@ -284,14 +322,13 @@ img{max-width:100%}
 <!-- ===== HERO ===== -->
 <header id="top">
   <div class="hero-img">
-    <img src="/team/bilder/f2f-eau-rouge.webp" alt="Unsere Autos in Teamlackierung in Eau Rouge, Spa" width="2560" height="1440" fetchpriority="high">
     <div class="hero-t">
       <div class="kick">iRacing Team · GT3 · Prototypen · Endurance</div>
       <h1>Flag to Flag</h1>
       <div class="ms">Motorsport</div>
     </div>
   </div>
-  <div class="wrap hero-b">
+  <div class="wrap hero-b dunkel">
     <div class="stats tn">
       <div data-st="mitgl"><b id="s-mitgl">&nbsp;</b><small class="tiny">Teamfahrer</small></div>
       <div data-st="frei"><b class="r" id="s-frei">&nbsp;</b><small class="tiny">Cockpits frei</small></div>
@@ -312,7 +349,6 @@ img{max-width:100%}
 <main id="inhalt">
 <!-- ===== 01 NAECHSTES EVENT ===== -->
 <section class="event" id="event">
-  <img src="/team/bilder/f2f-eau-rouge.webp" alt="" aria-hidden="true" loading="lazy">
   <div class="wrap">
     <div class="lbl rv"><b>01</b><i></i><span>Nächstes Event</span></div>
     <div class="ev-row" id="ev">
@@ -343,7 +379,7 @@ img{max-width:100%}
 </section>
 
 <!-- ===== 02 RACETEAM ===== -->
-<section class="wrap" id="raceteam" style="padding-top:130px">
+<section class="wrap dunkel" id="raceteam" style="padding-top:130px;padding-bottom:1px">
   <div class="lbl rv"><b>02</b><i></i><span>Unsere Fahrer</span></div>
   <div class="head-row">
     <h2 class="h2 rv">Das Raceteam</h2>
@@ -360,7 +396,7 @@ img{max-width:100%}
 </section>
 
 <!-- ===== 03 LIVERIES (nur wenn im Dashboard eingeschaltet) ===== -->
-<section class="wrap sec" id="liveries" hidden>
+<section class="wrap sec dunkel" id="liveries" hidden>
   <div class="lbl rv"><b>03</b><i></i><span>Galerie</span></div>
   <div class="head-row">
     <h2 class="h2 rv">Unsere Liveries</h2>
@@ -375,7 +411,7 @@ img{max-width:100%}
 </section>
 
 <!-- ===== 04 TERMINE + REKORDE ===== -->
-<section class="wrap sec" id="termine">
+<section class="wrap sec dunkel" id="termine">
   <div class="lbl rv"><b id="nr-termine">03</b><i></i><span>Kalender und Rundenzeiten</span></div>
   <h2 class="h2 rv">Termine &amp; Rekorde</h2>
   <div class="two">
@@ -391,7 +427,7 @@ img{max-width:100%}
 </section>
 
 <!-- ===== 05 UEBER UNS ===== -->
-<section class="wrap sec" id="team">
+<section class="wrap sec dunkel" id="team">
   <div class="lbl rv"><b id="nr-team">04</b><i></i><span>Über uns</span></div>
   <p class="motto rv">Konstanz<br>bis ins Ziel<span>.</span></p>
   <div class="about">
@@ -423,7 +459,6 @@ img{max-width:100%}
 
 <!-- ===== 06 MITGLIED WERDEN ===== -->
 <section class="join" id="mitglied">
-  <img src="/team/bilder/f2f-grid.webp" alt="" aria-hidden="true" loading="lazy">
   <div class="wrap">
     <div class="lbl rv"><b id="nr-mitglied">05</b><i></i><span>Fahrer gesucht</span></div>
     <h2 class="h2 rv" style="font-size:clamp(44px,6.4vw,100px)">Bock auf<br>Flag to Flag?</h2>
@@ -446,7 +481,7 @@ img{max-width:100%}
 </main>
 
 <!-- ===== FUSS ===== -->
-<footer>
+<footer style="background:rgba(11,11,12,.95)">
   <div class="chk foot-chk" aria-hidden="true"></div>
   <div class="wrap foot">
     <div>
@@ -521,12 +556,15 @@ img{max-width:100%}
       const name = String(p.name || "").replace(/\s*[|I]\s*F2F\s*$/i, "").trim(); // "Name | F2F" -> "Name"
       const ini = name.split(/\s+/).filter(w => /^[A-Za-zÄÖÜäöüß]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "F2F";
       const bild = p.foto || (p.avatar ? avatarGross(p.avatar) : "");
-      const img = bild ? `<img src="${esc(bild)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+      const img = bild ? `<img class="fill" src="${esc(bild)}" alt="" aria-hidden="true" loading="lazy" referrerpolicy="no-referrer"><img src="${esc(bild)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.querySelectorAll('img').forEach(i => i.remove())">` : "";
+      const nrZahl = String(p.nr || "").replace(/\D/g, "");
+      const nameKurz = nrZahl ? (name.replace(new RegExp("\\s*#\\s*" + nrZahl + "$"), "").trim() || name) : name;
       const auto = ohneStrich(p.auto), klasse = ohneStrich(p.klasse);
       return `<article class="card rv">
-        <div class="card-img"><span class="ini" aria-hidden="true">${esc(ini)}</span>${img}${p.nr ? `<span class="nr tn" aria-label="Startnummer ${esc(p.nr)}">${esc(p.nr)}</span>` : ""}</div>
+        <div class="card-img"><span class="ini" aria-hidden="true">${esc(ini)}</span>${img}</div>
         <div class="card-b">
-          <div class="row"><h3>${esc(name)}</h3>${klasse ? `<span class="chip">${esc(klasse)}</span>` : ""}</div>
+          ${nrZahl ? `<span class="nr tn">#${esc(nrZahl)}</span>` : ""}
+          <div class="row"><h3>${esc(nameKurz)}</h3>${klasse ? `<span class="chip">${esc(klasse)}</span>` : ""}</div>
           ${auto ? `<div class="car">${esc(auto)}</div>` : ""}
           ${p.text ? `<p>${esc(String(p.text).trim())}</p>` : ""}
         </div>
@@ -586,7 +624,7 @@ img{max-width:100%}
     $("t-total").textContent = total + " geplant";
     if (list[0] && !istLive) {
       const e = list[0], t = tagVon(e.date);
-      $("info").innerHTML = `<span class="dot"></span><span>Nächstes Rennen · ${WTK[t.getDay()]} ${pad(t.getDate())}.${pad(t.getMonth() + 1)}. · ${esc(ohneStrich(e.title))}${e.time ? " · " + esc(e.time) + " Uhr" : ""}</span>`;
+      $("info").innerHTML = `<span class="dot"></span><span class="tagn">Nächstes Rennen</span><span><b>${esc(ohneStrich(e.title))}</b> · ${WTK[t.getDay()]} ${pad(t.getDate())}.${pad(t.getMonth() + 1)}.${e.time ? " · " + esc(e.time) + " Uhr" : ""}</span>`;
     }
     $("termine-l").innerHTML = list.length ? list.map((e, i) => {
       const t = tagVon(e.date);
