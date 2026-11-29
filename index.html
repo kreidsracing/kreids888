@@ -308,8 +308,8 @@ img{max-width:100%}
       <div class="links" id="links">
         <a class="lnk" href="#team">Team</a>
         <a class="lnk" href="#raceteam">Raceteam</a>
-        <a class="lnk" href="#liveries" id="nav-liveries" hidden>Liveries</a>
         <a class="lnk" href="#termine">Termine</a>
+        <a class="lnk" href="#liveries" id="nav-liveries" hidden>Liveries</a>
         <a class="lnk" href="/live.html">Live</a>
         <a class="lnk" href="/team/">Teambereich</a>
       </div>
@@ -347,88 +347,9 @@ img{max-width:100%}
 </header>
 
 <main id="inhalt">
-<!-- ===== 01 NAECHSTES EVENT ===== -->
-<section class="event" id="event">
-  <div class="wrap">
-    <div class="lbl rv"><b>01</b><i></i><span>Nächstes Event</span></div>
-    <div class="ev-row" id="ev">
-      <div class="ev-main">
-        <h2 class="h2 rv" id="ev-name">Nächster Einsatz in Planung</h2>
-        <div class="track" id="ev-track" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#e0303b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span></span></div>
-        <dl class="facts3" id="ev-facts" hidden>
-          <div><dt class="tiny">Datum</dt><dd id="ev-datum"></dd></div>
-          <div><dt class="tiny">Start</dt><dd id="ev-start"></dd></div>
-          <div><dt class="tiny">Dauer</dt><dd id="ev-dauer"></dd></div>
-        </dl>
-        <p id="ev-leer" style="margin:18px 0 0;font-size:17px;color:var(--body)">Die kommenden Rennen findest du weiter unten bei den Terminen.</p>
-      </div>
-      <div class="cd-box rv" id="ev-cd" hidden>
-        <div class="tiny" id="cd-lbl">Start in</div>
-        <div class="cd tn" id="cd" role="timer" aria-label="Zeit bis zum Start">
-          <div><b id="cd-d">00</b><small class="tiny">Tage</small></div>
-          <div><b id="cd-h">00</b><small class="tiny">Std</small></div>
-          <div><b id="cd-m">00</b><small class="tiny">Min</small></div>
-          <div><b id="cd-s">00</b><small class="tiny">Sek</small></div>
-        </div>
-        <div class="cd-state" id="cd-state" hidden></div>
-        <div class="cd-sep"></div>
-        <a class="lnk cd-link" href="/live.html">Live Timing während des Rennens →</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== 02 RACETEAM ===== -->
-<section class="wrap dunkel" id="raceteam" style="padding-top:130px;padding-bottom:1px">
-  <div class="lbl rv"><b>02</b><i></i><span>Unsere Fahrer</span></div>
-  <div class="head-row">
-    <h2 class="h2 rv">Das Raceteam</h2>
-    <div class="seats-box" data-st="mitgl">
-      <div class="tiny" id="seats-t1">12 Cockpits</div>
-      <div class="seats" id="seats1"></div>
-    </div>
-  </div>
-  <div class="cards" id="cards"></div>
-  <a class="free rv" href="#mitglied" id="free-box">
-    <div><b id="free-t">Cockpits frei</b><small>Du willst dazugehören? Melde dich, wir lernen dich gern kennen.</small></div>
-    <span>Jetzt bewerben<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-  </a>
-</section>
-
-<!-- ===== 03 LIVERIES (nur wenn im Dashboard eingeschaltet) ===== -->
-<section class="wrap sec dunkel" id="liveries" hidden>
-  <div class="lbl rv"><b>03</b><i></i><span>Galerie</span></div>
-  <div class="head-row">
-    <h2 class="h2 rv">Unsere Liveries</h2>
-    <div class="gal-nav">
-      <span class="tiny tn" id="gal-count"></span>
-      <button class="btn btn-ghost" type="button" id="gal-prev">← Zurück</button>
-      <button class="btn btn-ghost" type="button" id="gal-next">Weiter →</button>
-    </div>
-  </div>
-  <div class="stage rv" id="stage"><div class="cap"><b id="gal-t"></b><small id="gal-s"></small></div></div>
-  <div class="thumbs" id="thumbs"></div>
-</section>
-
-<!-- ===== 04 TERMINE + REKORDE ===== -->
-<section class="wrap sec dunkel" id="termine">
-  <div class="lbl rv"><b id="nr-termine">03</b><i></i><span>Kalender und Rundenzeiten</span></div>
-  <h2 class="h2 rv">Termine &amp; Rekorde</h2>
-  <div class="two">
-    <div class="rv">
-      <div class="list-h"><span>Nächste Rennen</span><span id="t-total"></span></div>
-      <div id="termine-l"><div class="empty">Termine werden geladen …</div></div>
-    </div>
-    <div class="rv">
-      <div class="list-h"><span>Teamrekorde</span><span><span class="dot"></span>Garage 61 · letzte 30 Tage</span></div>
-      <div id="rekorde-l"><div class="empty">Bestzeiten werden geladen …</div></div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== 05 UEBER UNS ===== -->
+<!-- ===== 01 UEBER UNS ===== -->
 <section class="wrap sec dunkel" id="team">
-  <div class="lbl rv"><b id="nr-team">04</b><i></i><span>Über uns</span></div>
+  <div class="lbl rv"><b id="nr-team">01</b><i></i><span>Über uns</span></div>
   <p class="motto rv">Konstanz<br>bis ins Ziel<span>.</span></p>
   <div class="about">
     <div class="about-t rv">
@@ -457,7 +378,86 @@ img{max-width:100%}
   </div>
 </section>
 
-<!-- ===== 06 MITGLIED WERDEN ===== -->
+<!-- ===== 02 RACETEAM ===== -->
+<section class="wrap dunkel" id="raceteam" style="padding-top:130px;padding-bottom:1px">
+  <div class="lbl rv"><b>02</b><i></i><span>Unsere Fahrer</span></div>
+  <div class="head-row">
+    <h2 class="h2 rv">Das Raceteam</h2>
+    <div class="seats-box" data-st="mitgl">
+      <div class="tiny" id="seats-t1">12 Cockpits</div>
+      <div class="seats" id="seats1"></div>
+    </div>
+  </div>
+  <div class="cards" id="cards"></div>
+  <a class="free rv" href="#mitglied" id="free-box">
+    <div><b id="free-t">Cockpits frei</b><small>Du willst dazugehören? Melde dich, wir lernen dich gern kennen.</small></div>
+    <span>Jetzt bewerben<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+  </a>
+</section>
+
+<!-- ===== 03 NAECHSTES EVENT ===== -->
+<section class="event" id="event">
+  <div class="wrap">
+    <div class="lbl rv"><b>03</b><i></i><span>Nächstes Event</span></div>
+    <div class="ev-row" id="ev">
+      <div class="ev-main">
+        <h2 class="h2 rv" id="ev-name">Nächster Einsatz in Planung</h2>
+        <div class="track" id="ev-track" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#e0303b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span></span></div>
+        <dl class="facts3" id="ev-facts" hidden>
+          <div><dt class="tiny">Datum</dt><dd id="ev-datum"></dd></div>
+          <div><dt class="tiny">Start</dt><dd id="ev-start"></dd></div>
+          <div><dt class="tiny">Dauer</dt><dd id="ev-dauer"></dd></div>
+        </dl>
+        <p id="ev-leer" style="margin:18px 0 0;font-size:17px;color:var(--body)">Die kommenden Rennen findest du weiter unten bei den Terminen.</p>
+      </div>
+      <div class="cd-box rv" id="ev-cd" hidden>
+        <div class="tiny" id="cd-lbl">Start in</div>
+        <div class="cd tn" id="cd" role="timer" aria-label="Zeit bis zum Start">
+          <div><b id="cd-d">00</b><small class="tiny">Tage</small></div>
+          <div><b id="cd-h">00</b><small class="tiny">Std</small></div>
+          <div><b id="cd-m">00</b><small class="tiny">Min</small></div>
+          <div><b id="cd-s">00</b><small class="tiny">Sek</small></div>
+        </div>
+        <div class="cd-state" id="cd-state" hidden></div>
+        <div class="cd-sep"></div>
+        <a class="lnk cd-link" href="/live.html">Live Timing während des Rennens →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 04 TERMINE + REKORDE ===== -->
+<section class="wrap sec dunkel" id="termine">
+  <div class="lbl rv"><b id="nr-termine">04</b><i></i><span>Kalender und Rundenzeiten</span></div>
+  <h2 class="h2 rv">Termine &amp; Rekorde</h2>
+  <div class="two">
+    <div class="rv">
+      <div class="list-h"><span>Nächste Rennen</span><span id="t-total"></span></div>
+      <div id="termine-l"><div class="empty">Termine werden geladen …</div></div>
+    </div>
+    <div class="rv">
+      <div class="list-h"><span>Teamrekorde</span><span><span class="dot"></span>Garage 61 · letzte 30 Tage</span></div>
+      <div id="rekorde-l"><div class="empty">Bestzeiten werden geladen …</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 05 LIVERIES (nur wenn im Dashboard eingeschaltet) ===== -->
+<section class="wrap sec dunkel" id="liveries" hidden>
+  <div class="lbl rv"><b>05</b><i></i><span>Galerie</span></div>
+  <div class="head-row">
+    <h2 class="h2 rv">Unsere Liveries</h2>
+    <div class="gal-nav">
+      <span class="tiny tn" id="gal-count"></span>
+      <button class="btn btn-ghost" type="button" id="gal-prev">← Zurück</button>
+      <button class="btn btn-ghost" type="button" id="gal-next">Weiter →</button>
+    </div>
+  </div>
+  <div class="stage rv" id="stage"><div class="cap"><b id="gal-t"></b><small id="gal-s"></small></div></div>
+  <div class="thumbs" id="thumbs"></div>
+</section>
+
+<!-- ===== 05 MITGLIED WERDEN (06, wenn Liveries sichtbar) ===== -->
 <section class="join" id="mitglied">
   <div class="wrap">
     <div class="lbl rv"><b id="nr-mitglied">05</b><i></i><span>Fahrer gesucht</span></div>
@@ -489,7 +489,7 @@ img{max-width:100%}
       <p>iRacing Team für Ligen und Endurance in GT3 und Prototypen. Konstanz bis ins Ziel.</p>
     </div>
     <div class="foot-links">
-      <nav aria-label="Seite"><a class="lnk" href="#team">Team</a><a class="lnk" href="#raceteam">Raceteam</a><a class="lnk" href="#liveries" id="foot-liveries" hidden>Liveries</a><a class="lnk" href="#termine">Termine</a></nav>
+      <nav aria-label="Seite"><a class="lnk" href="#team">Team</a><a class="lnk" href="#raceteam">Raceteam</a><a class="lnk" href="#termine">Termine</a><a class="lnk" href="#liveries" id="foot-liveries" hidden>Liveries</a></nav>
       <nav aria-label="Weiteres"><a class="lnk" href="/live.html">Live</a><a class="lnk" href="/team/">Teambereich</a><a class="lnk" href="https://discord.gg/HFurqDE4q5" target="_blank" rel="noopener">Discord</a></nav>
       <nav aria-label="Rechtliches"><a class="lnk" href="/impressum.html">Impressum</a><a class="lnk" href="/impressum.html#datenschutz">Datenschutz</a></nav>
     </div>
@@ -675,7 +675,7 @@ img{max-width:100%}
     const items = (d && d.enabled && Array.isArray(d.items)) ? d.items.filter(x => x && x.url) : [];
     if (!items.length) return;
     $("liveries").hidden = false; $("nav-liveries").hidden = false; $("foot-liveries").hidden = false;
-    $("nr-termine").textContent = "04"; $("nr-team").textContent = "05"; $("nr-mitglied").textContent = "06";
+    $("nr-mitglied").textContent = "06";
     const stage = $("stage"), n = items.length;
     stage.insertAdjacentHTML("afterbegin", items.map((x, i) => `<img src="${esc(x.url)}" alt="${esc([x.title, x.sub].filter(Boolean).join(", "))}" ${i ? 'loading="lazy"' : ""}>`).join(""));
     $("thumbs").innerHTML = items.map((x, i) => `<button type="button" aria-label="Bild ${i + 1} zeigen: ${esc(x.title || "Livery")}" aria-pressed="false"><img src="${esc(x.url)}" alt="" loading="lazy"><span>${esc(x.title || "")}</span></button>`).join("");
