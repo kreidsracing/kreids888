@@ -1784,18 +1784,13 @@
     const puls = 1 + 0.06 * Math.max(0, Math.sin(t * Math.PI * 2));
     g.save(); g.translate(800, y); g.scale(puls, puls); pille(g, '+ FOLGEN', -105, -33, f, 32, true); g.restore();
   }
-  function outroZeichnen(g, t, m, f) {
-    const q = eob(fp(t, 0, 0.45)), q2 = eo(fp(t, 0.25, 0.6)), q3 = eo(fp(t, 0.45, 0.8));
-    g.save(); g.translate(B / 2, 720); g.scale(q, q); logoRing(g, 0, 0, 170, f, m.logo, t); g.restore();
-    if (q2 > 0) {
-      const ch = chrom('YOUTUBE', 170, f, 960), gq = (t - 0.75) / 0.6;
-      g.save(); g.globalAlpha = q2; SA(g, 58, 700); g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.fillText('LIVE AUF', B / 2, 948); g.restore();   // Ziel ist YouTube: der Abspann schickt die Leute zum Kanal
-      g.save(); g.globalAlpha = q2; g.translate(B / 2, 1090); g.scale(0.8 + 0.2 * q2, 0.8 + 0.2 * q2); g.drawImage(ch.c, -ch.mitte, -ch.base);
-      if (gq >= 0 && gq <= 1) glanz(g, ch, -ch.mitte, -ch.base, gq, 0.85);
-      g.restore();
-    }
-    if (q3 > 0) { g.save(); g.globalAlpha = q3; const hp = passt(g, m.ytHandle || m.handle, 960, 84, RU, 40); neonText(g, m.ytHandle || m.handle, B / 2, 1225, hp, f, RU, 'center'); SA(g, 44, 700); g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText('JETZT ABONNIEREN · SIMRACING LIVE', B / 2, 1300); g.restore(); }
+  function outroZeichnen(g, t, m, f) {   // Abspann (29.11.2026): ohne „Live auf YouTube“ – nur Logo, Name zum Folgen
+    const q = eob(fp(t, 0, 0.45)), q2 = eo(fp(t, 0.25, 0.6)), q3 = eo(fp(t, 0.45, 0.8)), hd = m.handle || m.ytHandle || '@Kreids888';
+    g.save(); g.translate(B / 2, 760); g.scale(q, q); logoRing(g, 0, 0, 170, f, m.logo, t); g.restore();
+    if (q2 > 0) { g.save(); g.globalAlpha = q2; g.translate(B / 2, 1060); g.scale(0.8 + 0.2 * q2, 0.8 + 0.2 * q2); neonText(g, hd, 0, 0, passt(g, hd, 960, 110, RU, 40), f, RU, 'center'); g.restore(); }
+    if (q3 > 0) { g.save(); g.globalAlpha = q3; SA(g, 44, 700); g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.85)'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.fillText('JETZT FOLGEN · SIMRACING · IRACING', B / 2, 1150); g.restore(); }
   }
+
 
   // ═══ 🔴 Stream-Trailer (NEU 20.11.2026): kurzes Hochkant-Video „HEUTE LIVE“ aus dem Streamkalender, ohne eigenen Clip ═══
   // Das Dashboard baut ihn von selbst für die Streams der nächsten 4 Tage und plant ihn 2,5 Stunden vor „Live ab“ ein
@@ -1972,7 +1967,7 @@
       g.restore();
     }
     if (art === 'ampel' || art === 'count' || art === 'tacho') { const bl = fp(t, 1.38, 1.44) * (1 - fp(t, 1.44, 1.8)); if (bl > 0) { g.fillStyle = `rgba(255,255,255,${(0.5 * bl).toFixed(3)})`; g.fillRect(0, 0, B, H); } }   // Blitz beim Start
-    if (t >= 6.2) outroZeichnen(g, t - 6.2, m, f);   // 4 · Wohin: Abspann wie bei den Clips (YouTube)
+    if (t >= 6.2) outroZeichnen(g, t - 6.2, m, f);   // 4 · Abspann wie bei den Clips
     g.fillStyle = f; g.fillRect(0, H - 14, B * kl(t / TRAILER_T, 0, 1), 14);
   }
   // 🎵 Musik und 🔊 Effekt-Töne für Trailer (NEU 21.11.2026): im Editor ein- und ausschaltbar. Standard: Effekte an, Musik aus.
