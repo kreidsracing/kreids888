@@ -729,7 +729,7 @@
     if (pl === 'unten') { camW = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; camH = Math.round(camW * 9 / 16); extra = CAM_LUECKE + camH; fh = Math.max(280, Math.min(fh, max - extra)); }
     else if (pl === 'geteilt') { fh = Math.min(fh, Math.floor((max - CAM_LUECKE) / 2)); camW = fw; camH = fh; extra = CAM_LUECKE + camH; }
     else if (pl === 'rund') { camW = camH = Math.round(kl(fw * 0.3 * s, 170, 460)); extra = Math.round(camH / 2) + 6; fh = Math.max(280, Math.min(fh, max - extra)); }
-    const ges = fh + extra, hoch = tv ? 0 : Math.min(70, Math.max(0, ges - 562) / 2), fy = Math.max(0, Math.min(basis - hoch, H - ges)), unten = fy + ges;   // großes Fenster rutscht nach oben, bleibt im Bild
+    const ges = fh + extra, fy = Math.round(Math.max(0, Math.min(basis + 281 - ges / 2, H - ges))), hoch = tv ? 0 : Math.max(0, Math.min(70, basis - fy)), unten = fy + ges;   // 29.11.2026: Fenster wächst gleichmäßig nach oben und unten (Mitte bleibt), bleibt im Bild
     return { fx: Math.round((B - fw) / 2), fy, fw, fh, hoch, dy: unten - (basis + 562), ges, camW, camH };
   }
   function camGeo(c) {   // Bereich des Rennbilds: Fenster, ganzes Bild bei „Zoom“, Bildschirm im TV-Look
