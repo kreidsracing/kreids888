@@ -708,7 +708,7 @@
     const r = bildRechteck(vid, x, y, w, h, zoom, versatz, tf); g.drawImage(vid, r.x, r.y, r.w, r.h);
   }
   // Fenster (Rahmen um den Clip): Breite/Höhe einstellbar. Wird es höher, rückt es etwas nach oben und alles darunter nach unten (dy)
-  const FENSTER_MAX = { neon: H, tv: 620 };   // 29.11.2026: im Neon-Look darf das Fenster die ganze 9:16-Fläche nutzen
+  const FENSTER_MAX = { neon: H, tv: H };   // 29.11.2026: das Fenster darf die ganze 9:16-Fläche nutzen (alle Looks)
   // ═══ 📷 Cam im Clip (NEU 21.11.2026): die Renn-Cam bekommt einen festen Platz im Bild ═══
   // c.cam = { datei, url, name } · c.camPlatz = aus | unten | ecke | rund | geteilt · c.camBox = { x, y, s } (Rahmen: Lage, Größe) · c.camTf = { x, y, z } (Ausschnitt)
   // „Cam unten“ und „Geteilt“ sind ein eigenes Fenster unter dem Rennbild (nur „Ganzes Bild“ im Neon-Look), „Ecke“ und „Rund“ liegen im Rennbild.
@@ -4311,7 +4311,7 @@
     if (a === 'fenster-auto' && c) {   // Fenster bekommt die Form vom Video, Video wieder ganz drin
       const v = vorlage(c), src = v.mehr === 'top3' ? quelleUnter(c, B / 2, 900).src : c, mm = videoMasse(src), maxH = c.look === 'tv' ? FENSTER_MAX.tv : FENSTER_MAX.neon, ar = mm.w / mm.h;
       let w = 1000, h = Math.round(1000 / ar); if (h > maxH) { h = maxH; w = Math.round(maxH * ar); }
-      c.fenster = { w: kl(w, 360, 1040), h: kl(h, 280, maxH) }; for (const x of quellenVon(c)) x.bild = null;
+      c.fenster = { w: kl(w, 360, B), h: kl(h, 280, maxH) }; for (const x of quellenVon(c)) x.bild = null;
       zeichnen(); return;
     }
     if (a === 'termin' && c) {
