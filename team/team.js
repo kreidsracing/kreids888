@@ -508,7 +508,7 @@
   const VERW = [["discord-posts", "discord", "Discord-Posts"], ["team-zugang", "people", "Team & Zugang"], ["inhalte", "file", "Inhalte"], ["auswertung", "gauge", "Auswertung"]];
   const verwTabs = (aktiv) => `<div class="vw-tabs">${VERW.map(([k, , t]) => `<a href="#${k}" class="${k === aktiv ? "on" : ""}">${esc(t)}</a>`).join("")}</div>`;
   const verwKopf = (aktiv) => panelHead(VERW.find(v => v[0] === aktiv)[1], "Verwaltung", '<span class="tm-badge">Nur Admin</span>') + verwTabs(aktiv);
-  const INHALTE = [["news", "News schreiben", () => renderNewsAdmin()], ["profile", "Fahrerprofile", () => renderProfilesAdmin()], ["kalender", "Rennkalender", () => renderKalenderAdmin()]];
+  const INHALTE = [["news", "News schreiben", () => renderNewsAdmin()], ["profile", "Fahrerprofile", () => renderProfilesAdmin()], ["kalender", "Rennkalender", () => renderKalenderAdmin()], ["liveries", "Liveries", () => renderLiveriesAdmin()]];
   const AUSWERTUNG = [["aktivitaet", "Discord-Aktivität", () => renderActivity()], ["nutzung", "Dashboard-Nutzung", () => renderNutzung()], ["limits", "Cloudflare-Limits", () => renderLimits()]];
   // Verwaltungs-Bereich mit Unterreitern: die bisherigen Seiten zeichnen unverändert in den Unterbereich
   function renderUnter(bereich, sub, liste) {
@@ -827,6 +827,104 @@
       if (!confirm("News wirklich löschen?")) return;
       b.disabled = true;
       try { const r = await api("/admin/news/delete", { method: "POST", body: { id: b.dataset.del, discord: dc } }); toast(r.info, true); renderNewsAdmin(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  }
+
+  /* ---------------- Liveries (Galerie auf der Startseite) ---------------- */
+  // NEU (29.11.2026): Bilder hochladen und löschen, Galerie auf f2f-motorsport.com ein- und ausschalten
+  async function liveryVerkleinern(file) {
+    const bmp = await createImageBitmap(file).catch(() => null);
+    if (!bmp) throw new Error("Das Bild lässt sich nicht lesen. Bitte JPG, PNG oder WebP nehmen.");
+    const k = Math.min(1, 1920 / bmp.width);
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    let blob = await new Promise(r => c.toBlob(r, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp") blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.86));
+    if (!blob) throw new Error("Das Bild konnte nicht verkleinert werden.");
+    return blob;
+  }
+
+  async function renderLiveriesAdmin() {
+    main().innerHTML = panelHead("image", "Liveries", '<span class="tm-badge">Nur Admin</span>') + '<div id="lv"><div class="tm-loading"><span></span><span></span><span></span></div></div>';
+    const box = document.getElementById("lv");
+    let d;
+    try { d = await api("/admin/liveries"); }
+    catch (e) { box.innerHTML = `<div class="tm-box tm-err">${esc(e.message)}</div>`; return; }
+    const anz = d.items.length;
+    const kb = (n) => n ? Math.round(n / 1024) + " KB" : "";
+
+    box.innerHTML = `
+      <div class="tm-box">
+        <h5>Galerie auf der Startseite</h5>
+        <p class="hint">Hier schaltest du den Bereich „Unsere Liveries“ auf f2f-motorsport.com ein oder aus. Er ist nur zu sehen, wenn der Haken gesetzt ist und mindestens ein Bild drin ist.</p>
+        <div class="tm-row"><div class="lbl">Anzeigen</div><div>
+          <label class="tm-switch"><input type="checkbox" id="lv-on" ${d.enabled ? "checked" : ""}><span class="s"></span>Galerie auf der Startseite zeigen</label>
+          ${d.enabled && !anz ? '<small style="display:block;margin-top:8px;color:var(--steel)">Eingeschaltet, aber noch kein Bild drin. Auf der Startseite erscheint die Galerie erst mit dem ersten Bild.</small>' : ""}
+        </div></div>
+        <div class="tm-actions">${btn("Speichern", "red", 'id="lv-save"')}</div>
+      </div>
+      <div class="tm-box">
+        <h5>Neues Bild hochladen</h5>
+        <p class="hint">Das Bild kommt direkt in die Galerie. Am besten Querformat 16:9. Es wird vor dem Hochladen automatisch verkleinert.</p>
+        <div class="tm-row"><label for="lv-file">Bild<small>JPG, PNG oder WebP</small></label><div>
+          <input class="tm-input" id="lv-file" type="file" accept="image/jpeg,image/png,image/webp">
+          <img id="lv-prev" alt="Vorschau" style="display:none;margin-top:10px;width:240px;max-width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)">
+        </div></div>
+        <div class="tm-row"><label for="lv-title">Titel<small>steht groß unter dem Bild</small></label><input class="tm-input" id="lv-title" maxlength="80" placeholder="z. B. Porsche 911 GT3 R (992)"></div>
+        <div class="tm-row"><label for="lv-sub">Untertitel<small>optional, klein darunter</small></label><input class="tm-input" id="lv-sub" maxlength="120" placeholder="z. B. #888 · Fahrername"></div>
+        <div class="tm-actions">${btn("Hochladen", "red", 'id="lv-up"')}<small id="lv-hint" style="color:var(--steel)">${anz} von ${d.max} Bildern</small></div>
+      </div>
+      <div class="td-label">Bilder in der Galerie (${anz})</div>
+      <div id="lv-list">${anz ? d.items.map(x => `
+        <div class="tm-box" style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;padding:14px 18px">
+          <img src="${esc(x.url)}" alt="" loading="lazy" style="width:160px;aspect-ratio:16/9;object-fit:cover;flex:none">
+          <div style="flex:1;min-width:180px"><b style="display:block;font-family:var(--disp);font-weight:800;font-size:18px;text-transform:uppercase">${esc(x.title)}</b>
+            <small style="color:var(--steel)">${esc([x.sub, kb(x.size)].filter(Boolean).join(" · "))}</small></div>
+          ${btn("Löschen", "sm", `data-del="${esc(x.id)}"`)}
+        </div>`).join("") : '<p class="tm-muted">Noch keine Bilder hochgeladen.</p>'}</div>`;
+
+    document.getElementById("lv-save").onclick = async (ev) => {
+      const b = ev.currentTarget; b.disabled = true;
+      try { const r = await api("/admin/liveries/settings", { method: "POST", body: { enabled: document.getElementById("lv-on").checked } }); toast(r.info, true); renderLiveriesAdmin(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    };
+
+    const fileIn = document.getElementById("lv-file"), prev = document.getElementById("lv-prev");
+    fileIn.onchange = () => {
+      const f = fileIn.files[0];
+      if (prev.src) URL.revokeObjectURL(prev.src);
+      if (f) { prev.src = URL.createObjectURL(f); prev.style.display = "block"; } else { prev.removeAttribute("src"); prev.style.display = "none"; }
+    };
+
+    document.getElementById("lv-up").onclick = async (ev) => {
+      const b = ev.currentTarget, f = fileIn.files[0], title = document.getElementById("lv-title").value.trim();
+      if (!f) return toast("Bitte zuerst ein Bild auswählen");
+      if (!title) return toast("Bitte einen Titel eingeben");
+      if (anz >= d.max) return toast("Höchstens " + d.max + " Bilder. Bitte erst eins löschen.");
+      b.disabled = true; document.getElementById("lv-hint").textContent = "Wird verkleinert und hochgeladen …";
+      try {
+        const blob = await liveryVerkleinern(f);
+        const fd = new FormData();
+        fd.append("bild", blob, blob.type === "image/webp" ? "livery.webp" : "livery.jpg");
+        fd.append("title", title);
+        fd.append("sub", document.getElementById("lv-sub").value.trim());
+        const r = await fetch(API + "/admin/liveries/upload", { method: "POST", credentials: "same-origin", body: fd });
+        let data = {};
+        try { data = await r.json(); } catch (e) { /* leer */ }
+        if (!r.ok) throw new Error(data.error || "Fehler " + r.status);
+        toast(data.info || "Bild hochgeladen", true);
+        renderLiveriesAdmin();
+      } catch (e) {
+        toast(e.message); b.disabled = false; document.getElementById("lv-hint").textContent = anz + " von " + d.max + " Bildern";
+      }
+    };
+
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      if (!confirm("Bild wirklich löschen? Es verschwindet dann auch von der Startseite.")) return;
+      b.disabled = true;
+      try { const r = await api("/admin/liveries/delete", { method: "POST", body: { id: b.dataset.del } }); toast(r.info, true); renderLiveriesAdmin(); }
       catch (e) { toast(e.message); b.disabled = false; }
     });
   }
