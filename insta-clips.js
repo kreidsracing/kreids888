@@ -708,7 +708,7 @@
     const r = bildRechteck(vid, x, y, w, h, zoom, versatz, tf); g.drawImage(vid, r.x, r.y, r.w, r.h);
   }
   // Fenster (Rahmen um den Clip): Breite/Höhe einstellbar. Wird es höher, rückt es etwas nach oben und alles darunter nach unten (dy)
-  const FENSTER_MAX = { neon: 820, tv: 620 };
+  const FENSTER_MAX = { neon: H, tv: 620 };   // 29.11.2026: im Neon-Look darf das Fenster die ganze 9:16-Fläche nutzen
   // ═══ 📷 Cam im Clip (NEU 21.11.2026): die Renn-Cam bekommt einen festen Platz im Bild ═══
   // c.cam = { datei, url, name } · c.camPlatz = aus | unten | ecke | rund | geteilt · c.camBox = { x, y, s } (Rahmen: Lage, Größe) · c.camTf = { x, y, z } (Ausschnitt)
   // „Cam unten“ und „Geteilt“ sind ein eigenes Fenster unter dem Rennbild (nur „Ganzes Bild“ im Neon-Look), „Ecke“ und „Rund“ liegen im Rennbild.
@@ -729,7 +729,7 @@
     if (pl === 'unten') { camW = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; camH = Math.round(camW * 9 / 16); extra = CAM_LUECKE + camH; fh = Math.max(280, Math.min(fh, max - extra)); }
     else if (pl === 'geteilt') { fh = Math.min(fh, Math.floor((max - CAM_LUECKE) / 2)); camW = fw; camH = fh; extra = CAM_LUECKE + camH; }
     else if (pl === 'rund') { camW = camH = Math.round(kl(fw * 0.3 * s, 170, 460)); extra = Math.round(camH / 2) + 6; fh = Math.max(280, Math.min(fh, max - extra)); }
-    const ges = fh + extra, hoch = tv ? 0 : Math.min(70, Math.max(0, ges - 562) / 2), fy = basis - hoch, unten = fy + ges;
+    const ges = fh + extra, hoch = tv ? 0 : Math.min(70, Math.max(0, ges - 562) / 2), fy = Math.max(0, Math.min(basis - hoch, H - ges)), unten = fy + ges;   // großes Fenster rutscht nach oben, bleibt im Bild
     return { fx: Math.round((B - fw) / 2), fy, fw, fh, hoch, dy: unten - (basis + 562), ges, camW, camH };
   }
   function camGeo(c) {   // Bereich des Rennbilds: Fenster, ganzes Bild bei „Zoom“, Bildschirm im TV-Look
@@ -3810,7 +3810,7 @@
       ${jeClip ? '' : `<label class="kc-feld">Video-Größe <b data-c="bild-z-wert">${Math.round(z * 100)} %</b><input type="range" min="0.5" max="3" step="0.01" value="${z}" data-c="bild-z"></label>`}
       ${fenster ? `<label class="kc-feld">Fenster-Breite <b data-c="fenster-w-wert">${L.fw}</b><input type="range" min="360" max="1080" step="10" value="${L.fw}" data-c="fenster-w"></label>
       <label class="kc-feld">Fenster-Höhe <b data-c="fenster-h-wert">${L.fh}</b><input type="range" min="280" max="${tv ? FENSTER_MAX.tv : FENSTER_MAX.neon}" step="10" value="${L.fh}" data-c="fenster-h"></label>` : ''}
-      <div class="kc-knoepfe">${fenster ? '<button type="button" class="btn ki-k" data-c="fenster-auto">▣ Fenster ans Video anpassen</button><button type="button" class="btn ki-k" data-c="fenster-voll" title="Video über die ganze Breite, nichts abgeschnitten">⛶ Vollbild</button>' : ''}<button type="button" class="btn ki-k" data-c="bild-reset">↺ Zurücksetzen</button></div>
+      <div class="kc-knoepfe">${fenster ? '<button type="button" class="btn ki-k" data-c="fenster-auto">▣ Fenster ans Video anpassen</button><button type="button" class="btn ki-k" data-c="fenster-voll" title="Fenster füllt das ganze 9:16-Bild">⛶ Vollbild</button>' : ''}<button type="button" class="btn ki-k" data-c="bild-reset">↺ Zurücksetzen</button></div>
     </div>`;
   }
   function videoMasse(src) {   // Seitenverhältnis des Clips (aus der laufenden Vorschau)
@@ -4303,10 +4303,9 @@
     if (a === 'stil' && c) { c.stil = b.dataset.wert; zeichnen(); return; }
     if (a === 'stil-wuerfeln' && c) { c.stil = stilNeu(stilVon(c)); zeichnen(); return; }
     if (a === 'ton') { VOR.ton = !VOR.ton; if (VOR.vid) VOR.vid.muted = !VOR.ton; b.textContent = VOR.ton ? '🔊' : '🔇'; return; }
-    if (a === 'fenster-voll' && c) {   // NEU 29.11.2026: Vollbild = Fenster über die ganze Breite, Höhe nach dem Video, Video ganz drin
+    if (a === 'fenster-voll' && c) {   // NEU 29.11.2026: Vollbild = Fenster füllt die ganze 9:16-Fläche (1080 × 1920)
       const v = vorlage(c), src = v.mehr === 'top3' ? quelleUnter(c, B / 2, 900).src : c, mm = videoMasse(src), maxH = c.look === 'tv' ? FENSTER_MAX.tv : FENSTER_MAX.neon, ar = mm.w / mm.h;
-      let w = B, h = Math.round(B / ar); if (h > maxH) { h = maxH; w = Math.round(maxH * ar); }
-      c.fenster = { w: kl(w, 360, B), h: kl(h, 280, maxH) }; for (const x of quellenVon(c)) x.bild = null;
+      c.fenster = { w: B, h: maxH }; for (const x of quellenVon(c)) x.bild = null;   // ganze 9:16-Fläche
       zeichnen(); return;
     }
     if (a === 'fenster-auto' && c) {   // Fenster bekommt die Form vom Video, Video wieder ganz drin
