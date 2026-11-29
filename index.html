@@ -88,12 +88,13 @@
 .f2-drivers{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .f2-drv{position:relative;background:var(--panel);border:1px solid var(--line);overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
 .f2-drv:hover{transform:translateY(-4px);border-color:var(--red);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 1px rgba(225,19,36,.25)}
-.f2-drv-img{position:relative;aspect-ratio:4/3;overflow:hidden;background:
+.f2-drv-img{position:relative;aspect-ratio:4/5;overflow:hidden;background:
   repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 2px,transparent 2px 14px),
   linear-gradient(160deg,#1b1e27,#0c0d11 70%)}
-.f2-drv-img img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.f2-drv-img img{position:relative;display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;transition:transform .4s}
+.f2-drv-bg{position:absolute;inset:-24px;background:center/cover no-repeat;filter:blur(20px) brightness(.4);transform:scale(1.1)}
 .f2-drv:hover .f2-drv-img img{transform:scale(1.05)}
-.f2-drv-img::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(19,21,27,1) 0%,rgba(19,21,27,0) 55%)}
+.f2-drv-img::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(19,21,27,.9) 0%,rgba(19,21,27,0) 22%)}
 .f2-drv-nr{position:absolute;right:-6px;bottom:-22px;font-family:var(--disp);font-weight:900;font-style:italic;font-size:130px;line-height:1;color:transparent;-webkit-text-stroke:2px rgba(225,19,36,.55);z-index:1;pointer-events:none}
 .f2-drv-img.foto .f2-drv-nr{-webkit-text-stroke:2px rgba(255,255,255,.5);z-index:2}
 .f2-drv-img .f2-drv-ava{position:absolute;left:22px;top:22px;width:84px;height:84px;border-radius:50%;border:3px solid var(--red);object-fit:cover;z-index:2;box-shadow:0 0 22px var(--red-glow)}
@@ -193,7 +194,7 @@
   .f2-ev-main{padding:26px 22px 24px 26px}
   .f2-cd div{min-width:60px}
   .f2-drivers{grid-template-columns:1fr}
-  .f2-drv-img{aspect-ratio:16/10}
+  .f2-drv-img{aspect-ratio:4/5}
   .f2-facts b{font-size:17px}
   .f2-values{grid-template-columns:1fr}
   .f2-join{padding:22px}
@@ -359,7 +360,7 @@
     $("f2-drivers").innerHTML = team.map(p => {
       const nr = p.nr ? "#" + esc(p.nr) : "";
       const bild = p.foto
-        ? `<img src="${esc(p.foto)}" alt="${esc(p.name)}" loading="lazy">`
+        ? `<span class="f2-drv-bg" style="background-image:url('${esc(p.foto)}')" aria-hidden="true"></span><img src="${esc(p.foto)}" alt="${esc(p.name)}" loading="lazy">`
         : (p.avatar ? `<img class="f2-drv-ava" src="${esc(p.avatar)}" alt="${esc(p.name)}" loading="lazy">` : `<img class="f2-drv-logo" src="/team/bilder/f2f-logo.webp" alt="">`);
       return `<article class="f2-drv">
         <div class="f2-drv-img${p.foto ? " foto" : ""}">${bild}<span class="f2-drv-nr">${esc(p.nr || "")}</span>${nr ? `<span class="f2-drv-tag"><span>${nr}</span></span>` : ""}</div>
