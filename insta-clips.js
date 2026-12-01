@@ -711,9 +711,10 @@
   const FENSTER_MAX = { neon: H, tv: H };   // 29.11.2026: das Fenster darf die ganze 9:16-Fläche nutzen (alle Looks)
   // ═══ 📷 Cam im Clip (NEU 21.11.2026): die Renn-Cam bekommt einen festen Platz im Bild ═══
   // c.cam = { datei, url, name } · c.camPlatz = aus | unten | ecke | rund | geteilt · c.camBox = { x, y, s } (Rahmen: Lage, Größe) · c.camTf = { x, y, z } (Ausschnitt)
-  // „Cam unten“ und „Geteilt“ sind ein eigenes Fenster unter dem Rennbild (nur „Ganzes Bild“ im Neon-Look), „Ecke“ und „Rund“ liegen im Rennbild.
-  const CAM_PLAETZE = [['aus', 'Aus'], ['unten', 'Cam unten'], ['ecke', 'In der Ecke'], ['rund', 'Rund'], ['geteilt', 'Geteilt']], CAM_LUECKE = 22;
-  const camStapel = c => c.look !== 'tv' && c.modus !== 'zoom';
+  // „Cam-Fenster“ (unten) und „Geteilt“ sind ein eigenes Fenster unter dem Rennbild, „Ecke“ und „Rund“ liegen im Rennbild.
+  // NEU 01.12.2026: Cam-Fenster und Geteilt auch bei „▯ Zoom“ (nicht im TV-Look). c.camOben = true: Cam oben, Rennbild darunter.
+  const CAM_PLAETZE = [['aus', 'Aus'], ['unten', 'Cam-Fenster'], ['ecke', 'In der Ecke'], ['rund', 'Rund'], ['geteilt', 'Geteilt']], CAM_LUECKE = 22;
+  const camStapel = c => c.look !== 'tv';
   function camPlatz(c) {   // der Platz, der gerade wirkt
     if (!c || !c.cam || vorlage(c).mehr) return 'aus';
     const pl = CAM_PLAETZE.some(x => x[0] === c.camPlatz) ? c.camPlatz : 'aus';
@@ -725,12 +726,31 @@
   function lage(c, tv) {
     const fe = c.fenster || {}, max = tv ? FENSTER_MAX.tv : FENSTER_MAX.neon, basis = tv ? 730 : 690, fw = kl(Math.round(fe.w || 1000), 360, B);
     let fh = kl(Math.round(fe.h || 562), 280, max), extra = 0, camW = 0, camH = 0;
-    const pl = !tv && camStapel(c) ? camPlatz(c) : 'aus', s = kl(camBox(c).s, 0.6, 1.8);   // 📷 Cam unter dem Rennbild: das Rennbild wird so flach, dass beides passt
-    if (pl === 'unten') { camW = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; camH = Math.round(camW * 9 / 16); extra = CAM_LUECKE + camH; fh = Math.max(280, Math.min(fh, max - extra)); }
-    else if (pl === 'geteilt') { fh = Math.min(fh, Math.floor((max - CAM_LUECKE) / 2)); camW = fw; camH = fh; extra = CAM_LUECKE + camH; }
+    const pl = !tv && c.modus !== 'zoom' && camStapel(c) ? camPlatz(c) : 'aus', s = kl(camBox(c).s, 0.6, 1.8);   // 📷 Cam unter dem Rennbild: das Rennbild wird so flach, dass beides passt (Zoom: zoomStapel)
+    // NEU 01.12.2026: Rennbild + Cam-Fenster fangen nie über dem Spruch an (oben ab basis − 153) und lassen unten Platz für die Frage (180)
+    const stapelOben = basis - 153, stapelPlatz = H - 180 - stapelOben;
+    if (pl === 'unten') { camW = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; camH = Math.round(camW * 9 / 16); extra = CAM_LUECKE + camH; fh = Math.max(280, Math.min(fh, max - extra, stapelPlatz - extra)); }
+    else if (pl === 'geteilt') { fh = Math.min(fh, Math.floor((max - CAM_LUECKE) / 2), Math.floor((stapelPlatz - CAM_LUECKE) / 2)); camW = fw; camH = fh; extra = CAM_LUECKE + camH; }
     else if (pl === 'rund') { camW = camH = Math.round(kl(fw * 0.3 * s, 170, 460)); extra = Math.round(camH / 2) + 6; fh = Math.max(280, Math.min(fh, max - extra)); }
-    const ges = fh + extra, fy = Math.round(Math.max(0, Math.min(basis + 281 - ges / 2, H - ges))), hoch = tv ? 0 : Math.max(0, Math.min(70, basis - fy)), unten = fy + ges;   // 29.11.2026: Fenster wächst gleichmäßig nach oben und unten (Mitte bleibt), bleibt im Bild
-    return { fx: Math.round((B - fw) / 2), fy, fw, fh, hoch, dy: unten - (basis + 562), ges, camW, camH };
+    const ges = fh + extra, fy0 = Math.round(Math.max(0, Math.min(basis + 281 - ges / 2, H - ges))), fy = pl === 'unten' || pl === 'geteilt' ? Math.max(fy0, stapelOben) : fy0, hoch = tv ? 0 : Math.max(0, Math.min(70, basis - fy)), unten = fy + ges;   // 29.11.2026: Fenster wächst gleichmäßig nach oben und unten (Mitte bleibt), bleibt im Bild
+    const oben = !!c.camOben && (pl === 'unten' || pl === 'geteilt');   // NEU 01.12.2026: Cam oben, Rennbild darunter (top = oberer Rand vom Ganzen)
+    return { fx: Math.round((B - fw) / 2), fy: oben ? fy + CAM_LUECKE + camH : fy, top: fy, oben, fw, fh, hoch, dy: unten - (basis + 562), ges, camW, camH };
+  }
+  // ═══ 📷 Zoom mit eigenem Cam-Fenster (NEU 01.12.2026) ═══
+  // Rennbild und Cam teilen sich den Bereich Z_OBEN … Z_UNTEN (darüber der Spruch, darunter Frage und Logo, die rutschen dafür um dy nach unten).
+  // Das Rennbild läuft wie bei „Zoom“ bis an den Rand (oben hinter den Spruch bzw. unten hinter die Frage), die Cam sitzt in ihrem Fenster daneben.
+  const Z_OBEN = 680, Z_UNTEN = 1362;
+  function zoomStapel(c) {
+    if (!c || c.look === 'tv' || c.modus !== 'zoom' || vorlage(c).mehr) return null;
+    const pl = camPlatz(c); if (pl !== 'unten' && pl !== 'geteilt') return null;
+    const fw = B - 68, s = kl(camBox(c).s, 0.6, 1.8), oben = !!c.camOben;
+    let cw, ch;
+    if (pl === 'unten') { cw = Math.round(kl(fw * 0.5 * s, 260, fw) / 2) * 2; ch = Math.round(cw * 9 / 16); }
+    else { cw = fw; ch = Math.floor((Z_UNTEN - Z_OBEN - CAM_LUECKE) / 2); }   // Geteilt: Rennbild und Cam gleich hoch
+    const cy = oben ? Z_OBEN : Z_UNTEN - ch;
+    const frei = oben ? { x: 34, y: cy + ch + CAM_LUECKE, w: fw, h: Z_UNTEN - (cy + ch + CAM_LUECKE) } : { x: 34, y: Z_OBEN, w: fw, h: cy - CAM_LUECKE - Z_OBEN };   // da sieht man das Rennbild frei
+    const bild = oben ? { y0: cy + ch + CAM_LUECKE, y1: H } : { y0: 0, y1: cy - CAM_LUECKE };   // da läuft das Rennbild
+    return { pl, oben, cam: { x: Math.round((B - cw) / 2), y: cy, w: cw, h: ch }, frei, bild, versatz: Math.round(frei.y + frei.h / 2 - H / 2), dy: Z_UNTEN - 1252 };
   }
   function camGeo(c) {   // Bereich des Rennbilds: Fenster, ganzes Bild bei „Zoom“, Bildschirm im TV-Look
     const tv = c.look === 'tv', L = lage(c, tv);
@@ -738,9 +758,10 @@
   }
   function camRahmen(c, G0) {   // wo die Cam sitzt → { x, y, w, h, rund, x0, y0 (Platz ohne Verschieben) }
     const pl = camPlatz(c); if (pl === 'aus') return null;
+    const ZS = zoomStapel(c); if (ZS) return { ...ZS.cam };   // NEU 01.12.2026: Zoom mit Cam-Fenster
     const G = G0 || camGeo(c), { fx, fy, fw, fh, L } = G, b = camBox(c), s = kl(b.s, 0.6, 1.8);
-    if (pl === 'unten') return { x: fx + (fw - L.camW) / 2, y: fy + fh + CAM_LUECKE, w: L.camW, h: L.camH };
-    if (pl === 'geteilt') return { x: fx, y: fy + fh + CAM_LUECKE, w: fw, h: L.camH };
+    if (pl === 'unten') return { x: fx + (fw - L.camW) / 2, y: L.oben ? L.top : fy + fh + CAM_LUECKE, w: L.camW, h: L.camH };
+    if (pl === 'geteilt') return { x: fx, y: L.oben ? L.top : fy + fh + CAM_LUECKE, w: fw, h: L.camH };
     if (pl === 'rund') {
       const d = G.stapel ? L.camW : Math.round(kl(fw * 0.3 * s, 170, 460)), x0 = fx + fw / 2, y0 = G.stapel ? fy + fh : fy + fh - d / 2 - 26;
       const cx = kl(x0 + b.x * fw, fx + d / 2, fx + fw - d / 2), cy = G.stapel ? y0 : kl(y0 + b.y * fh, fy + d / 2 + 8, fy + fh - d / 2 - 8);
@@ -973,7 +994,10 @@
     return { z: z * ez, x: (0.5 - mx) * vw * s0 * zm * z * ez / w + ((eigen && eigen.x) || 0), y: (0.5 - my) * vh * s0 * zm * z * ez / h + ((eigen && eigen.y) || 0) };
   }
   function flaeche(c, p, t, vid) {
-    if (c.modus === 'zoom' && c.look !== 'tv') { const zoom = 1.02 + 0.03 * fp(t, 0, p.D); return { x: -40, y: -40, w: B + 80, h: H + 80, zoom, versatz: c.versatz || 0, tf: zoomTf(c, vid, p.quelle ? p.quelle(t) : null, zoom), kx: 0, ky: 0, kw: B, kh: H }; }
+    if (c.modus === 'zoom' && c.look !== 'tv') {
+      const zoom = 1.02 + 0.03 * fp(t, 0, p.D), ZS = zoomStapel(c), zy = ZS ? ZS.versatz : 0;   // NEU 01.12.2026: mit Cam-Fenster rückt das Rennbild in seinen Teil
+      return { x: -40, y: -40 + zy, w: B + 80, h: H + 80, zoom, versatz: c.versatz || 0, tf: zoomTf(c, vid, p.quelle ? p.quelle(t) : null, zoom), kx: 0, ky: ZS ? ZS.bild.y0 : 0, kw: B, kh: ZS ? ZS.bild.y1 - ZS.bild.y0 : H };
+    }
     const L = lage(c, c.look === 'tv');
     return { x: L.fx, y: L.fy, w: L.fw, h: L.fh, zoom: 1, versatz: 0, tf: c.bild, kx: L.fx, ky: L.fy, kw: L.fw, kh: L.fh };
   }
@@ -1154,22 +1178,30 @@
     if (c.look === 'tv') return zeichneTV(g, t, c, p, m, vid, cam);
     const v = vorlage(c), f = c.farbe || v.farbe, zoom = c.modus === 'zoom', st = stilVon(c), neon = st === 'neon';
     const outro = t >= p.T - OUTRO, rz = !outro && t >= p.D && t < p.D + p.R, imClip = !outro;
-    const halt = imClip && angehalten(v, p, t), ana = halt && v.analyse && vid, R = flaeche(c, p, t, vid);
+    const halt = imClip && angehalten(v, p, t), ana = halt && v.analyse && vid, R = flaeche(c, p, t, vid), ZS = zoom ? zoomStapel(c) : null;   // ZS: Zoom mit Cam-Fenster
     const [sx, sy] = rz && v.stempel ? schuetteln(t - p.D) : [0, 0];
     g.save(); g.translate(sx, sy);
     // Hintergrund
     if (imClip && vid) {
       if (zoom) {
+        if (ZS) {   // NEU 01.12.2026: dahinter das ganze Bild abgedunkelt, das Rennbild nur in seinem Teil
+          quellBild(g, vid, -40, -40, B + 80, H + 80, R.zoom, c.versatz, R.tf); g.fillStyle = 'rgba(3,4,6,.8)'; g.fillRect(0, 0, B, H);
+          g.save(); g.beginPath(); g.rect(0, ZS.bild.y0, B, ZS.bild.y1 - ZS.bild.y0); g.clip();
+        }
         if (ana) analyseBild(g, t, c, p, vid, R);
-        else quellBild(g, vid, -40, -40, B + 80, H + 80, rz ? 1.12 : R.zoom, c.versatz, rz ? zoomTf(c, vid, p.quelle(t), 1.12) : R.tf);
+        else quellBild(g, vid, -40, R.y, B + 80, H + 80, rz ? 1.12 : R.zoom, c.versatz, rz ? zoomTf(c, vid, p.quelle(t), 1.12) : R.tf);
+        if (ZS) g.restore();
+        const u2 = ZS ? Z_UNTEN - 20 : 1100;   // mit Cam-Fenster wird erst unter dem Fenster abgedunkelt
         const v1 = g.createLinearGradient(0, 0, 0, 840); v1.addColorStop(0, 'rgba(3,4,6,.92)'); v1.addColorStop(0.45, 'rgba(3,4,6,.8)'); v1.addColorStop(1, 'rgba(3,4,6,0)'); g.fillStyle = v1; g.fillRect(0, 0, B, 840);
-        const v2 = g.createLinearGradient(0, 1100, 0, H); v2.addColorStop(0, 'rgba(3,4,6,0)'); v2.addColorStop(0.4, 'rgba(3,4,6,.88)'); g.fillStyle = v2; g.fillRect(0, 1100, B, H - 1100);
+        const v2 = g.createLinearGradient(0, u2, 0, H); v2.addColorStop(0, 'rgba(3,4,6,0)'); v2.addColorStop(0.4, 'rgba(3,4,6,.88)'); g.fillStyle = v2; g.fillRect(0, u2, B, H - u2);
         if (!neon) stilZoomUeber(g, st, t, f);
       } else if (neon) weichesBild(g, vid, f); else stilGrund(g, st, vid, f, t);
     } else if (neon) g.drawImage(grund(f), 0, 0); else stilGrund(g, st, null, f, t);
     if (imClip) {
       // Clip im Neon-Rahmen (oder ganzes Bild bei „Zoom“)
-      const L0 = lage(c), fx = zoom ? 34 : L0.fx, fy = zoom ? 690 : L0.fy, fw = zoom ? B - 68 : L0.fw, fh = zoom ? 600 : L0.fh, dy = zoom ? 0 : L0.dy;
+      const ZF = ZS ? ZS.frei : { x: 34, y: 690, w: B - 68, h: 600 };   // Zoom: da sieht man das Rennbild frei
+      const L0 = lage(c), fx = zoom ? ZF.x : L0.fx, fy = zoom ? ZF.y : L0.fy, fw = zoom ? ZF.w : L0.fw, fh = zoom ? ZF.h : L0.fh, dy = zoom ? (ZS ? ZS.dy : 0) : L0.dy;
+      const zalt = zoom && !ZS;   // Zoom ohne Cam-Fenster: alles an den alten Stellen
       const fl = flackern(t);
       if (!zoom && vid && !neon) stilFenster(g, st, t, f, fx, fy, fw, fh, rz, dx => { if (ana) analyseBild(g, t, c, p, vid, R); else quellBild(g, vid, fx + dx, fy, fw, fh, rz ? 1.15 : 1, 0, c.bild); });
       else if (!zoom && vid) {
@@ -1185,23 +1217,23 @@
       const camPl = camPlatz(c);
       if (neon) {
         g.save(); g.globalAlpha = fl;
-        if (!zoom) ecken(g, fx - 10, fy - 10, fw + 20, (camPl === 'unten' || camPl === 'geteilt' ? L0.ges : fh) + 20, f, 74);   // Rennbild und Cam-Fenster gehören zusammen
+        if (!zoom) { const st0 = camPl === 'unten' || camPl === 'geteilt'; ecken(g, fx - 10, (st0 ? L0.top : fy) - 10, fw + 20, (st0 ? L0.ges : fh) + 20, f, 74); }   // Rennbild und Cam-Fenster gehören zusammen
         else ecken(g, 34, 296, B - 68, 1258, f, 90);
         g.restore();
       }
       if (camPl !== 'aus' && !camStill(c, p.quelle ? p.quelle(t) : null)) camZeichnen(g, t, c, cam, f, zoom ? { fx: 34, fy: 690, fw: B - 68, fh: 600, L: L0, stapel: false } : { fx, fy, fw, fh, L: L0, stapel: true }, st);
-      const mx = B / 2, my = zoom ? 1000 : fy + fh / 2;   // Mitte des Clips
+      const mx = B / 2, my = zalt ? 1000 : fy + fh / 2;   // Mitte des Clips
       if (v.ampel) ampelZeichnen(g, t, p, mx, my, Math.min(fw, 1000));
       if (ana) analyseOben(g, t, c, p, vid, R, f);
       if (v.gruenStart) {   // Rennstart: grüne Flagge weht am Anfang
-        const a0 = fp(t, 0.15, 0.4) * (1 - fp(t, 2.6, 3.0)), fwd = Math.min(220, fw * 0.3), gx = zoom ? 60 : fx + 46, gy = (zoom ? 700 : fy) + 34;
+        const a0 = fp(t, 0.15, 0.4) * (1 - fp(t, 2.6, 3.0)), fwd = Math.min(220, fw * 0.3), gx = zoom ? 60 : fx + 46, gy = (zalt ? 700 : fy) + 34;
         flaggeZeichnen(g, gx - (1 - eo(fp(t, 0.15, 0.45))) * 300, gy, fwd, fwd * 0.66, t, 'gruen', a0);
         if (a0 > 0) { g.save(); g.globalAlpha = a0; SA(g, 34, 900); g.fillStyle = '#fff'; g.shadowColor = '#27f25a'; g.shadowBlur = 18; g.fillText('GRÜNE FLAGGE', gx + fwd + 26, gy + fwd * 0.4); g.restore(); }
       }
-      if (v.bestzeit) bestzeitZeichnen(g, t, c, p, m, f, zoom ? 34 : fx, zoom ? 700 : fy, zoom ? B - 68 : fw, zoom ? 540 : fh);
-      if (v.zielflagge) zielZeichnen(g, t, c, p, f, zoom ? 34 : fx, zoom ? 700 : fy, zoom ? B - 68 : fw, zoom ? 540 : fh);
+      if (v.bestzeit) bestzeitZeichnen(g, t, c, p, m, f, zalt ? 34 : fx, zalt ? 700 : fy, zalt ? B - 68 : fw, zalt ? 540 : fh);
+      if (v.zielflagge) zielZeichnen(g, t, c, p, f, zalt ? 34 : fx, zalt ? 700 : fy, zalt ? B - 68 : fw, zalt ? 540 : fh);
       // Schild oben links am Rahmen, Uhr oben rechts (Klassen-Duell: beide Klassen mittig)
-      const sy0 = zoom ? 618 : fy - 66;
+      const sy0 = zoom ? (ZS && ZS.oben ? fy + 14 : 618) : L0.top - 66;   // Cam oben: Schild über dem Ganzen (Zoom: oben im Rennbild)
       if (rz) {
         pille(g, 'REPLAY 0.5×', fx + 40, sy0, '#ff2a2a', 30, false);
         if (Math.floor(t * 3) % 2 === 0) { g.save(); g.fillStyle = '#ff2a2a'; g.shadowColor = '#ff2a2a'; g.shadowBlur = 16; g.beginPath(); g.arc(fx + 18, sy0 + 24, 11, 0, Math.PI * 2); g.fill(); g.restore(); }
@@ -1214,22 +1246,22 @@
       else { const w0 = pille(g, tagText(v, c), fx + 6, sy0, f, 30, true); if (v.gruenStart && nr(c.startplatz)) pille(g, 'START P' + nr(c.startplatz), fx + 6 + w0 + 14, sy0, '#ffffff', 30, false); }
       if (vid && !v.klassen && fw >= 640) { g.save(); OR(g, 34); g.textAlign = 'right'; g.shadowColor = f; g.shadowBlur = 14; g.fillStyle = '#fff'; g.fillText(uhr(p.quelle(t) || 0), fx + fw - 6, sy0 + 38); g.restore(); }
       // Fortschritt
-      const pr = kl(t / (p.T - OUTRO), 0, 1), py = zoom ? 1270 : fy + L0.ges + 18;
+      const pr = kl(t / (p.T - OUTRO), 0, 1), py = zoom ? (ZS ? Z_UNTEN + 18 : 1270) : L0.top + L0.ges + 18;
       g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(fx, py, fw, 8);
       g.save(); g.fillStyle = f; g.shadowColor = f; g.shadowBlur = 16; g.fillRect(fx, py, fw * pr, 8); g.restore();
       (neon ? spruchZeichnen : (gg, tt, tx, ff, oo) => stilSpruch(gg, st, tt, tx, ff, oo))(g, t, c.hook || v.hooks[0], f, !zoom && L0.hoch ? { y1: 476 - L0.hoch, y2: 428 - L0.hoch } : undefined);
       // Zeitlupe: Band mit Ansage, Crash-Stempel
       if (rz) {
         const q = fp(t, p.D, p.D + 0.25), aus = fp(t, p.D + 1.6, p.D + 1.9);
-        if (q > 0 && aus < 1) { const bd = band(wiederVon(c, v), f, 44); g.save(); g.globalAlpha = 1 - aus; g.translate(-(1 - eo(q)) * B, 0); g.drawImage(bd.c, B / 2 - bd.bandW / 2 - 40, (zoom ? 760 : fy + 40) - 60); g.restore(); }
-        stempel(g, t, p, v, f, B / 2, zoom ? 1010 : fy + fh / 2 + 20);
+        if (q > 0 && aus < 1) { const bd = band(wiederVon(c, v), f, 44); g.save(); g.globalAlpha = 1 - aus; g.translate(-(1 - eo(q)) * B, 0); g.drawImage(bd.c, B / 2 - bd.bandW / 2 - 40, (zalt ? 760 : fy + 40) - 60); g.restore(); }
+        stempel(g, t, p, v, f, B / 2, zalt ? 1010 : fy + fh / 2 + 20);
       }
-      countdown(g, t, v, p, f, B / 2, zoom ? 1000 : fy + fh / 2, false);
+      countdown(g, t, v, p, f, B / 2, zalt ? 1000 : fy + fh / 2, false);
       if (v.ampel) lichterAus(g, t, p, f, mx, my);
       // Rundenzeit / Abstand groß am Ende
       const erg = v.bestzeit || v.zielflagge ? null : ergebnis(v, c, p, t);   // Bestzeit und Ziel zeigen es selbst
       if (erg) {
-        const ch = chrom(erg.wert, 150, f, 900), yy = zoom ? 1160 : fy + fh - 40;
+        const ch = chrom(erg.wert, 150, f, 900), yy = zalt ? 1160 : fy + fh - 40;
         g.save(); g.translate(B / 2, yy); const k = 0.7 + 0.3 * eob(erg.q); g.scale(k, k); g.globalAlpha = Math.min(1, erg.q * 2); g.drawImage(ch.c, -ch.mitte, -ch.base); g.restore();
         if (erg.info) { g.save(); g.globalAlpha = erg.q; SA(g, passt(g, erg.info, 900, 52, SA)); g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillText(erg.info, B / 2, yy + 70); g.restore(); }
       }
@@ -3796,11 +3828,12 @@
     const pl = camPlatz(c), stapel = camStapel(c), b = camBox(c), z = Math.max(1, camBild(c).z), frei = pl === 'ecke' || (pl === 'rund'), zug = c.camZug === 'bild' ? 'bild' : 'rahmen';
     return `<div class="kc-bildpanel kc-cam"><div class="kc-bildkopf">📷 Cam <span class="kc-dim">${esc(c.cam.name)}</span></div>
       <div class="kc-stile">${CAM_PLAETZE.filter(x => stapel || (x[0] !== 'unten' && x[0] !== 'geteilt')).map(([k, n]) => `<button type="button" class="${pl === k ? 'an' : ''}" data-c="cam-platz" data-wert="${k}">${n}</button>`).join('')}</div>
+      ${pl === 'unten' || pl === 'geteilt' ? `<div class="kc-feld">Reihenfolge<div class="kc-umschalt"><button type="button" class="${c.camOben ? '' : 'an'}" data-c="cam-oben" data-wert="0" title="Rennbild oben, darunter das Cam-Fenster">🏎 oben · 📷 unten</button><button type="button" class="${c.camOben ? 'an' : ''}" data-c="cam-oben" data-wert="1" title="Cam-Fenster oben, darunter das Rennbild">📷 oben · 🏎 unten</button></div></div>` : ''}
       ${pl === 'aus' ? '' : `${pl === 'geteilt' ? '' : `<label class="kc-feld">Cam-Größe <b data-c="cam-s-wert">${Math.round(b.s * 100)} %</b><input type="range" min="0.6" max="1.8" step="0.01" value="${b.s}" data-c="cam-s"></label>`}
       <label class="kc-feld">Cam-Ausschnitt <b data-c="cam-z-wert">${Math.round(z * 100)} %</b><input type="range" min="1" max="3" step="0.01" value="${z}" data-c="cam-z"></label>
       ${frei ? `<div class="kc-feld">🖐 Cam in der Vorschau ziehen<div class="kc-umschalt"><button type="button" class="${zug === 'rahmen' ? 'an' : ''}" data-c="cam-zug" data-wert="rahmen">verschiebt die Cam</button><button type="button" class="${zug === 'bild' ? 'an' : ''}" data-c="cam-zug" data-wert="bild">verschiebt den Ausschnitt</button></div></div>` : '<div class="kc-dim">🖐 Cam in der Vorschau ziehen = Ausschnitt verschieben</div>'}`}
       <div class="kc-knoepfe">${pl === 'aus' ? '' : '<button type="button" class="btn ki-k" data-c="cam-reset">↺ Zurücksetzen</button>'}<button type="button" class="btn ki-k" data-c="cam-weg">✕ Cam entfernen</button></div>
-      ${stapel ? '' : tipp('„Cam unten“ und „Geteilt“ gibt es bei „▭ Ganzes Bild“ im Neon-Look.')}
+      ${stapel ? '' : tipp('„Cam-Fenster“ und „Geteilt“ gibt es nicht im TV-Look.')}
     </div>`;
   }
   function bildPanel(c, v) {
@@ -4323,6 +4356,7 @@
     if (a === 'bild-reset' && c) { c.fenster = null; for (const x of quellenVon(c)) x.bild = null; zeichnen(); return; }
     if (a === 'cam-platz' && c) { c.camPlatz = b.dataset.wert; c.camBox = { ...camBox(c), x: 0, y: 0 }; if (c.camPlatz !== 'aus') { try { localStorage.setItem('k888_cam_platz', c.camPlatz); } catch (e) { /* egal */ } } zeichnen(); return; }
     if (a === 'cam-zug' && c) { c.camZug = b.dataset.wert; zeichnen(); return; }
+    if (a === 'cam-oben' && c) { c.camOben = b.dataset.wert === '1'; zeichnen(); return; }   // NEU 01.12.2026: Cam oben oder unten
     if (a === 'cam-reset' && c) { c.camBox = null; c.camTf = null; zeichnen(); return; }
     if (a === 'cam-weg' && c) { camWeg(c); zeichnen(); return; }
     if (a === 'vorschau' && c && vorlage(c).analyse && VOR.vid) {   // Replay-Analyse: Stelle für den Kreis antippen
