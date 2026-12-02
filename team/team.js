@@ -54,6 +54,7 @@
   const SECTIONS = [
     { id: "news",   label: "Team News",     icon: "news" },
     { id: "fahrer", label: "Mein Profil", icon: "helmet" },
+    { id: "rennbilder", label: "Rennbilder", icon: "image" },   // NEU (02.12.2026)
   ];
 
   // Tools – sichtbar je nach Rolle (Admin vergibt)
@@ -122,8 +123,10 @@
   const secHead = (kicker, title, icon) => `<div class="tp-h"><span class="tp-h-ic">${ICONS[icon]}</span><div><div class="tp-h-k">${esc(kicker)}</div><h3>${title}</h3></div></div>`;
 
   /* ---------------- Start ---------------- */
+  let loginFehler = "";   // NEU (02.12.2026): merkt sich einen Login-Fehler für renderLoginDirekt
   async function init() {
     const err = new URLSearchParams(location.search).get("fehler");
+    loginFehler = err || "";
     if (err) {
       toast({ abgebrochen: "Anmeldung abgebrochen.", sitzung: "Sitzung abgelaufen – bitte nochmal anmelden.", discord: "Discord hat die Anmeldung abgelehnt." }[err] || "Anmeldung fehlgeschlagen.");
       history.replaceState(null, "", location.pathname + location.hash);
@@ -161,13 +164,36 @@
   function render() {
     if (window.F2FTrainer) window.F2FTrainer.unmount();
     const inside = ME.loggedIn && ME.access;
-    barNav.hidden = inside;
-    if (!inside) return renderPublic();
+    barNav.hidden = true;   // GEÄNDERT (02.12.2026): alte öffentliche Teamseite wird nicht mehr gezeigt
+    if (!inside) return renderLoginDirekt();
+    try { sessionStorage.removeItem("f2f_login_versuch"); } catch (e) { /* egal */ }
     renderShell();
   }
 
+  /* NEU (02.12.2026): Teambereich ohne Zwischenseite.
+     Nicht angemeldet → direkt weiter zum Discord-Login (einmal pro Minute, damit es keine Schleife gibt).
+     Klappt der Login nicht oder fehlt die Team-Rolle → schlichte Login-Karte. */
+  function renderLoginDirekt() {
+    let zuletzt = 0;
+    try { zuletzt = +sessionStorage.getItem("f2f_login_versuch") || 0; } catch (e) { /* egal */ }
+    if (!ME.loggedIn && !ME.offline && !loginFehler && Date.now() - zuletzt > 60000) {
+      try { sessionStorage.setItem("f2f_login_versuch", String(Date.now())); } catch (e) { /* egal */ }
+      view.innerHTML = `<div class="tm-box" style="max-width:460px;margin:60px auto;text-align:center"><div class="tm-loading"><span></span><span></span><span></span></div><p class="tm-muted" style="margin:14px 0 0">Weiter zum Discord Login …</p></div>`;
+      location.replace(API + "/login");
+      return;
+    }
+    const fehler = loginFehler ? `<p class="tp-login-sub" style="color:#ff8a8a">Der Login hat nicht geklappt. Versuch es bitte noch einmal.</p>` : "";
+    const karte = (ME.loggedIn && !ME.access) || ME.offline ? loginCard() : `
+      <div class="tp-login-h">${ICONS.discord}<b>Team Login</b></div>
+      <p class="tp-login-sub">Nur für Teammitglieder. Melde dich mit deinem Discord-Konto an.</p>
+      ${fehler}
+      <a class="tp-login-btn" href="${API}/login">${ICONS.discord}<span>Mit Discord anmelden</span></a>`;
+    view.innerHTML = `<div class="tm-box" style="max-width:460px;margin:60px auto">${karte}
+      <p style="margin:18px 0 0;text-align:center"><a href="/" style="color:var(--steel)">Zur Startseite</a></p></div>`;
+  }
+
   /* ================================================================
-     ÖFFENTLICHE TEAMSEITE
+     ÖFFENTLICHE TEAMSEITE (wird seit 02.12.2026 nicht mehr angezeigt)
      ================================================================ */
   // Livery Show: Bilder nach team/bilder/liveries/ legen und hier eintragen
   const LIVERIES = [
@@ -583,6 +609,7 @@
     }
     if (id === "news") return renderNews();
     if (id === "fahrer") return renderProfile();
+    if (id === "rennbilder") return renderRennbilder();
     if (id === "abwesend") return renderAbwesend();
     if (id === "links" && ME.panels.links) return renderLinks();
     if (id === "garage61" && ME.panels.garage61) return renderG61();
@@ -925,6 +952,144 @@
       if (!confirm("Bild wirklich löschen? Es verschwindet dann auch von der Startseite.")) return;
       b.disabled = true;
       try { const r = await api("/admin/liveries/delete", { method: "POST", body: { id: b.dataset.del } }); toast(r.info, true); renderLiveriesAdmin(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+  }
+
+  /* ---------------- Rennbilder (NEU 02.12.2026) ----------------
+     Bilder für f2f-motorsport.com/bilder.html. Wer hochladen darf, stellt der Admin hier ein. */
+  async function bildVerkleinern(file, breite, qualitaet) {
+    const bmp = await createImageBitmap(file).catch(() => null);
+    if (!bmp) throw new Error("Das Bild „" + file.name + "“ lässt sich nicht lesen. Bitte JPG, PNG oder WebP nehmen.");
+    const k = Math.min(1, breite / bmp.width);
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    let blob = await new Promise(r => c.toBlob(r, "image/webp", qualitaet));
+    if (!blob || blob.type !== "image/webp") blob = await new Promise(r => c.toBlob(r, "image/jpeg", qualitaet));
+    if (!blob) throw new Error("Das Bild konnte nicht verkleinert werden.");
+    return blob;
+  }
+
+  async function renderRennbilder() {
+    main().innerHTML = panelHead("image", "Rennbilder", '<a class="tm-badge" href="/bilder.html" target="_blank" rel="noopener" style="text-decoration:none">Seite ansehen ↗</a>') + '<div id="rb"><div class="tm-loading"><span></span><span></span><span></span></div></div>';
+    const box = document.getElementById("rb");
+    let d;
+    try { d = await api("/rennbilder"); }
+    catch (e) { box.innerHTML = `<div class="tm-box tm-err">${esc(e.message)}</div>`; return; }
+    const anz = d.items.length;
+    const heute = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const datumText = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4) : "";
+    // Bisherige Rennen als Vorschläge (füllen Strecke und Datum mit aus)
+    const alben = [];
+    for (const x of d.items) if (!alben.some(a => a.rennen === x.rennen && a.datum === x.datum)) alben.push({ rennen: x.rennen, strecke: x.strecke, datum: x.datum });
+
+    const admin = d.isAdmin ? `
+      <div class="tm-box">
+        <h5>Wer darf Rennbilder hochladen?</h5>
+        <p class="hint">Bei „Alle Teamfahrer“ kann jeder Fahrer im Teambereich Bilder hochladen und seine eigenen wieder löschen. Du als Admin kannst immer alle Bilder löschen. Gastfahrer dürfen nie hochladen.</p>
+        <div class="tm-row"><label for="rb-wer">Hochladen erlaubt für</label>
+          <select class="tm-select" id="rb-wer"><option value="admins" ${d.wer === "admins" ? "selected" : ""}>Nur Admins</option><option value="alle" ${d.wer === "alle" ? "selected" : ""}>Alle Teamfahrer</option></select></div>
+        <div class="tm-actions">${btn("Speichern", "red", 'id="rb-wer-save"')}</div>
+      </div>` : "";
+
+    const hoch = d.darf ? `
+      <div class="tm-box">
+        <h5>Neue Rennbilder hochladen</h5>
+        <p class="hint">Du kannst mehrere Bilder auf einmal auswählen. Sie kommen alle zum selben Rennen. Unter jedes Bild schreibst du eine kurze Beschriftung. Die Bilder werden vor dem Hochladen automatisch verkleinert.</p>
+        <div class="tm-row"><label for="rb-rennen">Rennen<small>Name des Rennens</small></label><div>
+          <input class="tm-input" id="rb-rennen" maxlength="80" list="rb-alben" placeholder="z. B. Spa 6 Stunden">
+          <datalist id="rb-alben">${alben.map(a => `<option value="${esc(a.rennen)}">${esc([a.strecke, datumText(a.datum)].filter(Boolean).join(" · "))}</option>`).join("")}</datalist></div></div>
+        <div class="tm-row"><label for="rb-strecke">Strecke<small>optional</small></label><input class="tm-input" id="rb-strecke" maxlength="80" placeholder="z. B. Spa-Francorchamps"></div>
+        <div class="tm-row"><label for="rb-datum">Datum<small>Tag des Rennens</small></label><input class="tm-input" id="rb-datum" type="date" value="${heute}" max="${heute}" style="max-width:220px"></div>
+        <div class="tm-row"><label for="rb-file">Bilder<small>JPG, PNG oder WebP</small></label><input class="tm-input" id="rb-file" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+        <div id="rb-wahl"></div>
+        <div class="tm-actions">${btn("Hochladen", "red", 'id="rb-up"')}<small id="rb-hint" style="color:var(--steel)">${anz} von ${d.max} Bildern</small></div>
+      </div>` : `
+      <div class="tm-box"><h5>Hochladen</h5><p class="hint" style="margin:0">Rennbilder hochladen ist gerade nur für Admins freigeschaltet. Schick deine Bilder einfach an einen Admin.</p></div>`;
+
+    const gruppen = [];
+    for (const x of d.items) { let g = gruppen.find(a => a.rennen === x.rennen && a.datum === x.datum); if (!g) gruppen.push(g = { rennen: x.rennen, strecke: x.strecke, datum: x.datum, bilder: [] }); g.bilder.push(x); }
+    const liste = anz ? gruppen.map(g => `
+      <div class="tm-box" style="padding:14px 18px">
+        <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;margin-bottom:12px">
+          <b style="font-family:var(--disp);font-weight:800;font-size:18px;text-transform:uppercase">${esc(g.rennen)}</b>
+          <small style="color:var(--steel)">${esc([g.strecke, datumText(g.datum), g.bilder.length + (g.bilder.length === 1 ? " Bild" : " Bilder")].filter(Boolean).join(" · "))}</small></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px">${g.bilder.map(x => `
+          <div style="min-width:0">
+            <a href="${esc(x.url)}" target="_blank" rel="noopener" title="Bild groß öffnen"><img src="${esc(x.thumb)}" alt="" loading="lazy" style="display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line)"></a>
+            <small style="display:block;margin-top:6px;line-height:1.35">${esc(x.caption || "ohne Beschriftung")}</small>
+            <small style="display:block;color:var(--steel);margin:2px 0 6px">${esc(x.von || "")}</small>
+            ${x.darfLoeschen ? btn("Löschen", "sm", `data-del="${esc(x.id)}"`) : ""}
+          </div>`).join("")}</div>
+      </div>`).join("") : '<p class="tm-muted">Noch keine Rennbilder hochgeladen.</p>';
+
+    box.innerHTML = admin + hoch + `<div class="td-label">Bilder auf der Seite (${anz})</div><div id="rb-list">${liste}</div>`;
+
+    if (d.isAdmin) document.getElementById("rb-wer-save").onclick = async (ev) => {
+      const b = ev.currentTarget; b.disabled = true;
+      try { const r = await api("/admin/rennbilder/settings", { method: "POST", body: { wer: document.getElementById("rb-wer").value } }); toast(r.info, true); renderRennbilder(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    };
+
+    if (d.darf) {
+      const rennIn = document.getElementById("rb-rennen"), fileIn = document.getElementById("rb-file"), wahl = document.getElementById("rb-wahl");
+      rennIn.addEventListener("change", () => {
+        const a = alben.find(x => x.rennen === rennIn.value.trim()); if (!a) return;
+        if (a.strecke) document.getElementById("rb-strecke").value = a.strecke;
+        if (a.datum) document.getElementById("rb-datum").value = a.datum;
+      });
+      let urls = [];
+      fileIn.onchange = () => {
+        urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+        const files = [...fileIn.files].slice(0, 20);
+        if (fileIn.files.length > 20) toast("Höchstens 20 Bilder auf einmal. Die ersten 20 sind ausgewählt.");
+        wahl.innerHTML = files.length ? `<div style="display:grid;gap:10px;margin:4px 0 10px">${files.map((f, i) => { const u = URL.createObjectURL(f); urls.push(u); return `
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <img src="${u}" alt="" style="width:120px;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line);flex:none">
+            <input class="tm-input" data-cap="${i}" maxlength="200" placeholder="Beschriftung, z. B. Start in Spa, alle sauber durch La Source" style="flex:1;min-width:200px" aria-label="Beschriftung für Bild ${i + 1}">
+          </div>`; }).join("")}</div>` : "";
+      };
+      document.getElementById("rb-up").onclick = async (ev) => {
+        const b = ev.currentTarget, files = [...fileIn.files].slice(0, 20), rennen = rennIn.value.trim(), datum = document.getElementById("rb-datum").value;
+        if (!rennen) return toast("Bitte das Rennen eintragen");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return toast("Bitte ein Datum wählen");
+        if (!files.length) return toast("Bitte zuerst Bilder auswählen");
+        if (anz + files.length > d.max) return toast("Höchstens " + d.max + " Bilder. Bitte erst alte Bilder löschen.");
+        b.disabled = true; fileIn.disabled = true;
+        const hint = document.getElementById("rb-hint");
+        let fertig = 0;
+        try {
+          for (let i = 0; i < files.length; i++) {
+            hint.textContent = "Bild " + (i + 1) + " von " + files.length + " wird verkleinert und hochgeladen …";
+            const gross = await bildVerkleinern(files[i], 1920, 0.85), klein = await bildVerkleinern(files[i], 480, 0.8);
+            const fd = new FormData(), end = (x) => x.type === "image/webp" ? ".webp" : ".jpg";
+            fd.append("bild", gross, "bild" + end(gross));
+            fd.append("klein", klein, "klein" + end(klein));
+            fd.append("rennen", rennen);
+            fd.append("strecke", document.getElementById("rb-strecke").value.trim());
+            fd.append("datum", datum);
+            fd.append("caption", (wahl.querySelector(`[data-cap="${i}"]`) || {}).value || "");
+            const r = await fetch(API + "/rennbilder/upload", { method: "POST", credentials: "same-origin", body: fd });
+            let data = {};
+            try { data = await r.json(); } catch (e) { /* leer */ }
+            if (!r.ok) throw new Error(data.error || "Fehler " + r.status);
+            fertig++;
+          }
+          toast(fertig === 1 ? "Bild hochgeladen" : fertig + " Bilder hochgeladen", true);
+          renderRennbilder();
+        } catch (e) {
+          toast((fertig ? fertig + " hochgeladen, dann Fehler: " : "") + e.message);
+          if (fertig) return renderRennbilder();
+          b.disabled = false; fileIn.disabled = false; hint.textContent = anz + " von " + d.max + " Bildern";
+        }
+      };
+    }
+
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      if (!confirm("Bild wirklich löschen? Es verschwindet dann auch von der Rennbilder-Seite.")) return;
+      b.disabled = true;
+      try { const r = await api("/rennbilder/delete", { method: "POST", body: { id: b.dataset.del } }); toast(r.info, true); renderRennbilder(); }
       catch (e) { toast(e.message); b.disabled = false; }
     });
   }
