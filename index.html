@@ -234,6 +234,16 @@ img{max-width:100%}
 .tag.red{background:var(--red);color:#fff}
 .tag.out{border:1px solid rgba(255,255,255,.3);color:var(--soft)}
 .tag.new{border:1px solid var(--red2);color:var(--red2);padding:4px 8px}
+.rbs{margin-top:64px}
+.rbs .list-h a{color:var(--red2);text-decoration:none}
+.rbs .list-h a:hover{color:#fff}
+.rbs-r{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+.rbs-r a{display:block;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);background:#151518}
+.rbs-r img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.rbs-r a:hover{border-color:var(--red);box-shadow:0 0 14px rgba(217,18,31,.4)}
+.rbs-r a:hover img{transform:scale(1.06)}
+@media(max-width:900px){.rbs-r{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.rbs-r{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 0;border-top:1px solid rgba(255,255,255,.12)}
 .rec .lap{display:flex;align-items:center;gap:12px}
 .rec .lap b{font-family:var(--c);font-weight:600;font-size:34px}
@@ -310,6 +320,7 @@ img{max-width:100%}
         <a class="lnk" href="#raceteam">Raceteam</a>
         <a class="lnk" href="#termine">Termine</a>
         <a class="lnk" href="#liveries" id="nav-liveries" hidden>Liveries</a>
+        <a class="lnk" href="/bilder.html">Bilder</a>
         <a class="lnk" href="/live.html">Live</a>
         <a class="lnk" href="/team/">Teambereich</a>
       </div>
@@ -440,6 +451,10 @@ img{max-width:100%}
       <div id="rekorde-l"><div class="empty">Bestzeiten werden geladen …</div></div>
     </div>
   </div>
+  <div class="rbs" id="rbs" hidden>
+    <div class="list-h"><span>Neueste Rennbilder</span><a href="/bilder.html">Alle Bilder ansehen →</a></div>
+    <div class="rbs-r" id="rbs-r"></div>
+  </div>
 </section>
 
 <!-- ===== 05 LIVERIES (nur wenn im Dashboard eingeschaltet) ===== -->
@@ -490,7 +505,7 @@ img{max-width:100%}
     </div>
     <div class="foot-links">
       <nav aria-label="Seite"><a class="lnk" href="#team">Team</a><a class="lnk" href="#raceteam">Raceteam</a><a class="lnk" href="#termine">Termine</a><a class="lnk" href="#liveries" id="foot-liveries" hidden>Liveries</a></nav>
-      <nav aria-label="Weiteres"><a class="lnk" href="/live.html">Live</a><a class="lnk" href="/team/">Teambereich</a><a class="lnk" href="https://discord.gg/HFurqDE4q5" target="_blank" rel="noopener">Discord</a></nav>
+      <nav aria-label="Weiteres"><a class="lnk" href="/bilder.html">Bilder</a><a class="lnk" href="/live.html">Live</a><a class="lnk" href="/team/">Teambereich</a><a class="lnk" href="https://discord.gg/HFurqDE4q5" target="_blank" rel="noopener">Discord</a></nav>
       <nav aria-label="Rechtliches"><a class="lnk" href="/impressum.html">Impressum</a><a class="lnk" href="/impressum.html#datenschutz">Datenschutz</a></nav>
     </div>
   </div>
@@ -668,6 +683,14 @@ img{max-width:100%}
     $("news-t").textContent = n.title;
     $("news-d").textContent = "Team News · " + new Date(n.created).toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" });
     $("news").hidden = false;
+  }).catch(() => {});
+
+  // ---- Neueste Rennbilder (Seite /bilder.html, gepflegt im Teambereich) ----
+  holen("/rennbilder").then(d => {
+    const items = (Array.isArray(d.items) ? d.items : []).filter(x => x && x.url).slice(0, 6);
+    if (!items.length) return;
+    $("rbs-r").innerHTML = items.map(x => `<a href="/bilder.html" aria-label="Rennbilder ansehen${x.caption ? ": " + esc(x.caption) : ""}"><img src="${esc(x.thumb || x.url)}" alt="${esc(x.caption || x.rennen || "Rennbild")}" loading="lazy" decoding="async"></a>`).join("");
+    $("rbs").hidden = false;
   }).catch(() => {});
 
   // ---- Liveries (nur wenn im Dashboard eingeschaltet und Bilder da) ----
