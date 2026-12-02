@@ -7,6 +7,7 @@ const LINKS = [
   {href:"/#team",     label:"Team"},
   {href:"/#raceteam", label:"Raceteam"},
   {href:"/#termine",  label:"Termine"},
+  {href:"/bilder.html", label:"Bilder"},
   {href:"/live.html", label:"Live"},
   {href:"/team/",     label:"Teambereich"},
 ];
@@ -18,7 +19,7 @@ const TICKER = [
   "Flag to Flag Motorsport",
   "Konstanz bis ins Ziel",
   "iRacing · GT3 · Prototypen · Endurance",
-  "Fahrer gesucht – jetzt auf Discord bewerben",
+  "Fahrer gesucht, jetzt auf Discord bewerben",
 ];
 
 function buildTickerItems(list){
