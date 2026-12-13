@@ -1891,7 +1891,7 @@
     }
     if (t < 6.2) {   // unten die ganze Zeit: wo es läuft
       g.save(); g.globalAlpha = ein(0.5) * aus(5.95, 0.25);
-      const txt = x.unten || 'LIVE AUF YOUTUBE', bw = pillenBreite(g, txt, 50); pille(g, txt, (B - bw) / 2, 1420, f, 50, true);
+      const txt = x.unten || 'LIVE AUF TWITCH', bw = pillenBreite(g, txt, 50); pille(g, txt, (B - bw) / 2, 1420, f, 50, true);
       SA(g, 62, 800); g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 12; g.fillText(m.ytHandle || m.handle || '@Kreids888', B / 2, 1582);   // über den Texten von Shorts und Reels
       g.restore();
     }
@@ -1960,7 +1960,7 @@
     if (a3 > 0 && !frei && x.modus !== 'woche') {   // 3 · Wann (große Uhr oder Tafel)
       g.save(); g.globalAlpha = a3;
       if (x.modus === 'verpasst') {   // ▶ Stream verpasst?: statt der Uhrzeit der Hinweis aufs ganze Video
-        mitte('DEN GANZEN STREAM', 720, 76, 800); chromM('ANSEHEN', 1040, 250, zf, 1 + 0.5 * (1 - eob(fp(t, 4.0, 4.4)))); mitte('JETZT AUF YOUTUBE', 1180, 64, 800);
+        mitte('DEN GANZEN STREAM', 720, 76, 800); chromM('ANSEHEN', 1040, 250, zf, 1 + 0.5 * (1 - eob(fp(t, 4.0, 4.4)))); mitte('JETZT AUF TWITCH', 1180, 64, 800);
       } else if (art === 'eil' || art === 'ampel' || art === 'count') {
         [['TAG', GROSS(x.wann || tz)], ['LIVE AB', x.zeit + ' UHR'], ['RENNEN', serie]].forEach((z, i) => {
           const p = ein(4.0 + i * 0.18, 0.35), y = 520 + i * 250, haupt = i === 1; if (p <= 0) return;
@@ -2236,12 +2236,12 @@
     g.save(); SA(g, 46, 800); g.fillStyle = '#fff'; g.textAlign = 'left'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 10; g.fillText(kanal, 180, 120); g.restore();
     const st = `${nr}/${n}`; pille(g, st, KB - 60 - pillenBreite(g, st, 40), 72, f, 40, false);
   }
-  function karSeite(m, f, nr, n, mal, team) {   // eine Seite 1080×1350: Neon-Grund, Kopf (Logo, Kanal, Seite), Fuß (YouTube) · team = 🏁 Team-Logo über allem
+  function karSeite(m, f, nr, n, mal, team) {   // eine Seite 1080×1350: Neon-Grund, Kopf (Logo, Kanal, Seite), Fuß (Twitch) · team = 🏁 Team-Logo über allem
     const c = leinwand(KB, KH), g = c.getContext('2d'), letzte = nr === n;
     g.drawImage(grund(f), 0, -(H - KH) / 2);
     karKopf(g, m, f, nr, n);
     mal(g);
-    pille(g, letzte ? 'JETZT ABONNIEREN' : 'LIVE AUF YOUTUBE', 60, KH - 132, f, 44, true);
+    pille(g, letzte ? 'JETZT ABONNIEREN' : 'LIVE AUF TWITCH', 60, KH - 132, f, 44, true);
     g.save(); SA(g, 46, 800); g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 10; g.fillText(letzte ? (m.ytHandle || '@Kreids888') : 'WISCHEN »', KB - 60, KH - 82); g.restore();
     teamZeichnen(g, team, KB, KH);
     return c;
@@ -2254,7 +2254,7 @@
         kMitte(g, 'NÄCHSTER STREAM', 330, 72); kChrom(g, uhr, 640, 300, f === GOLD ? '#18e8ff' : GOLD); kMitte(g, `UHR · ${tag}, ${dat}`, 760, 60);
         kNeon(g, GROSS(s.serie || s.titel || 'SIMRACING'), 920, 96, f); if (s.track) kMitte(g, GROSS(s.track), 1010, 56, 700, 'rgba(255,255,255,.85)');
       } else {
-        kMitte(g, 'MEHR DAVON?', 400, 84); kChrom(g, 'LIVE AUF', 640, 190, f); kChrom(g, 'YOUTUBE', 850, 210, f); kNeon(g, m.ytHandle || '@Kreids888', 1010, 90, f);
+        kMitte(g, 'MEHR DAVON?', 400, 84); kChrom(g, 'LIVE AUF', 640, 190, f); kChrom(g, 'TWITCH', 850, 210, f); kNeon(g, m.ytHandle || '@Kreids888', 1010, 90, f);
       }
     }, team);
   }
@@ -2297,12 +2297,12 @@
     const px = KAR_PX[st][zwei ? 1 : 0] * kz;
     const unter = { neon: px * 0.25, kino: 46, comic: px * 0.5 + 14, glitch: px * 0.22, sport: px * 0.3, clean: px * 0.2 }[st];   // so weit reicht der Stil unter die Grundlinie (Kasten, Linie, Leuchten)
     const ueber = st === 'sport' ? px * 1.02 : px * 0.78;   // … und so weit darüber
-    const letzte = oben ? Math.max(338, 205 + ueber) + (zwei ? schritt : 0) : KH - (klein ? 236 : 158) - unter, erste = letzte - (zwei ? schritt : 0);   // Grundlinie der letzten und der ersten Zeile: immer Luft zu Kopf, kleinem Text und YouTube-Knopf
+    const letzte = oben ? Math.max(338, 205 + ueber) + (zwei ? schritt : 0) : KH - (klein ? 236 : 158) - unter, erste = letzte - (zwei ? schritt : 0);   // Grundlinie der letzten und der ersten Zeile: immer Luft zu Kopf, kleinem Text und Twitch-Knopf
     if (gross && st === 'neon') zl.forEach((z, i) => kNeon(g, z, erste + i * schritt, px, f));
     else if (gross) stilSpruch(g, st, 99, gross, f, { y1: erste, y2: erste, k: kz });
     if (klein) kMitte(g, klein, oben ? (gross ? letzte + unter + 46 : 330) : KH - 182, 46, 700);
     karKopf(g, m, f, nr, n);
-    pille(g, 'LIVE AUF YOUTUBE', 60, KH - 132, f, 44, true);
+    pille(g, 'LIVE AUF TWITCH', 60, KH - 132, f, 44, true);
     if (nr < n) { g.save(); SA(g, 46, 800); g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 10; g.fillText('WISCHEN »', KB - 60, KH - 82); g.restore(); }
     teamZeichnen(g, team, KB, KH);
     return c;
@@ -2398,7 +2398,7 @@
   const KAR_SPRUCH = ['SEITE AN SEITE', 'VOLLGAS', 'KEIN ZENTIMETER PLATZ', 'DAS WAR KNAPP', 'RAD AN RAD', 'MITTENDRIN', 'ATTACKE', 'SO SIEHT RENNEN AUS', 'WELCHES IST DEIN FAVORIT?', 'BILD DES TAGES'];
   const KAR_LOOK = [['neon', 'Logo, Kanal und Text'], ['logo', 'nur Logo und Kanal'], ['ohne', 'nur das Foto (auch ohne Team-Logo)']];
   // ═══ ✍️ Text zum Karussell auf Knopfdruck (NEU 23.11.2026) ═══
-  // Jeder Text hat vier Teile: Einstieg · Satz · Frage (bringt Kommentare) · Hinweis auf YouTube. Jeder Teil kommt aus einer eigenen Liste,
+  // Jeder Text hat vier Teile: Einstieg · Satz · Frage (bringt Kommentare) · Hinweis auf den Stream (Twitch). Jeder Teil kommt aus einer eigenen Liste,
   // „🎲 Anderer Text“ mischt neu. Der Browser merkt sich, was zuletzt dran war: nichts wiederholt sich direkt.
   // {ort} = Ort aus dem Dateinamen · {n} = Zahl der Fotos · {k} = ein Bild davon · {tag}/{uhr} = nächster Stream.
   // Die vier Pflicht-Hashtags hängt der Worker an die erste Zeile, darum steht hier nur noch einer am Ende (Instagram nimmt fünf).
@@ -2418,8 +2418,8 @@
     einHook: ['So sieht Simracing aus dem Cockpit aus 🔥', 'Bild des Tages 📸', 'Rad an Rad und kein Zentimeter Platz ⚔️', 'Wer lupft, verliert 😤'],
     einBody: ['Genau dafür sitzt man stundenlang im Rig.', 'Direkt aus iRacing, nichts gestellt.', 'GT3 am Limit und manchmal knapp drüber.', 'Reifen warm, Puls auch.'],
     einFrage: ['Hintergrund oder nicht? Sag es in den Kommentaren 👇', 'Welches Auto gefällt dir am besten? 👇', 'Reinstechen oder abwarten? Was hättest du gemacht? 👇', 'Note von 1 bis 10 für das Bild? 👇'],
-    ytStream: ['🔴 Nächster Stream: {tag} um {uhr} Uhr live auf YouTube. Link im Profil.', '🔴 Live dabei sein? {tag}, {uhr} Uhr auf YouTube. Link im Profil.', '🔴 {tag} um {uhr} Uhr geht es weiter, live auf YouTube: kreids888.'],
-    yt: ['▶️ Die ganzen Rennen gibt es live auf YouTube: kreids888. Link im Profil.', '🔴 Mehr davon live auf YouTube. Link im Profil.', '▶️ Ganze Rennen und Onboards auf YouTube: kreids888.', '🔴 Live mitfiebern? YouTube: kreids888. Link im Profil.']
+    ytStream: ['🔴 Nächster Stream: {tag} um {uhr} Uhr live auf Twitch. Link im Profil.', '🔴 Live dabei sein? {tag}, {uhr} Uhr auf Twitch. Link im Profil.', '🔴 {tag} um {uhr} Uhr geht es weiter, live auf Twitch: kreids888.'],
+    yt: ['▶️ Die ganzen Rennen gibt es live auf Twitch: kreids888. Link im Profil.', '🔴 Mehr davon live auf Twitch. Link im Profil.', '▶️ Ganze Rennen und Onboards auf YouTube: kreids888.', '🔴 Live mitfiebern? Twitch: kreids888. Link im Profil.']
   };
   const KT_KEY = 'k888_kartext';
   const ktMerk = () => { try { return JSON.parse(localStorage.getItem(KT_KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -2572,7 +2572,7 @@
   async function ablKarBauen() {   // 📸 Karussell aus den angehakten Fotos bauen, hochladen und einplanen (Instagram + TikTok-Entwurf, wenn verbunden)
     const K = ABL.kar, namen = ABL.fotoWahl.slice(0, K && K.schluss ? KAR_MAX - 1 : KAR_MAX);
     if (!K || !namen.length || ARBEIT || TRAILER_LAEUFT || KAR_LAEUFT) return;
-    if (namen.length + (K.schluss ? 1 : 0) < 2) return UMG.meldung('Ein Karussell braucht mindestens zwei Seiten: noch ein Foto anhaken oder die letzte Seite „Live auf YouTube“ anlassen.', 1);
+    if (namen.length + (K.schluss ? 1 : 0) < 2) return UMG.meldung('Ein Karussell braucht mindestens zwei Seiten: noch ein Foto anhaken oder die letzte Seite „Live auf Twitch“ anlassen.', 1);
     if (!(K.postMs > Date.now())) return UMG.meldung('Die Zeit liegt in der Vergangenheit. Bitte „Geht raus am“ ändern.', 1);
     KAR_LAEUFT = true;
     try {
@@ -2704,7 +2704,7 @@
               </div></div>`; }).join('')}
             ${K.schluss ? `<div class="kc-kar-zeile"><canvas class="kc-kar-vs${teamOk(K.team) ? ' mit-team' : ''}" data-abv="::schluss" width="432" height="540" title="Letzte Seite: so wird sie gepostet"></canvas><div class="kc-kar-f"><b>Letzte Seite</b><span class="kc-dim">„Live auf YouTube“ mit dem nächsten Stream. Sie kommt von selbst und lässt sich unten mit dem Haken abschalten.</span></div></div>` : ''}
           </div>
-          <label class="kc-check"><input type="checkbox" data-abk="schluss" ${K.schluss ? 'checked' : ''}> <span>Letzte Seite „Live auf YouTube“ anhängen</span></label>
+          <label class="kc-check"><input type="checkbox" data-abk="schluss" ${K.schluss ? 'checked' : ''}> <span>Letzte Seite „Live auf Twitch“ anhängen</span></label>
           <div class="kc-auto-kn"><button type="button" class="btn kc-frei" data-c="abl-kar" ${seiten < 2 || ARBEIT ? 'disabled' : ''}>🖼 Karussell bauen & einplanen (${seiten} ${seiten === 1 ? 'Seite' : 'Seiten'})</button>
             <button type="button" class="btn ki-k" data-c="abl-foto-leer">Auswahl leeren</button></div></div>` : ''}</div>`;
     return `<details class="kc-abl" ${(OFFEN['kc-abl'] ?? offenStandard) ? 'open' : ''}><summary>${kopf} <span class="kc-dim">${frei.length} neu${ABL.liste.length > frei.length ? ` · ${ABL.liste.length - frei.length} verwendet` : ''}${ABL.fotos.length ? ` · ${ABL.fotos.length} ${ABL.fotos.length === 1 ? 'Foto' : 'Fotos'}` : ''} · Ordner „${esc(ABL.ordner.name)}“</span></summary>
@@ -2789,8 +2789,8 @@
         let x, titel, text, thumb = 3.4;
         if (v.art === 'morgen') { x = { ...basis, art: w.art.id, wort: 'MORGEN', tz: Number(uhr.slice(0, 2)) >= 17 ? 'MORGEN ABEND' : 'MORGEN' }; thumb = w.art.thumb; titel = `MORGEN LIVE · ${GROSS(serie)}`;
           text = `🔴 Morgen live: ${serie}${s.track ? ' · ' + s.track : ''} · ${uhr} Uhr\nSeid dabei!\n\n#simracing #iracing #live #kreids888`; }
-        else if (v.art === 'verpasst') { x = { ...basis, art: 'heute', modus: 'verpasst', wort: 'STREAM', wort2: 'VERPASST?', oben: 'REPLAY', unten: 'GANZER STREAM AUF YOUTUBE', tz: 'GESTERN LIVE' }; titel = `STREAM VERPASST? · ${GROSS(serie)}`;
-          text = `▶ Stream verpasst? ${serie}${s.track ? ' · ' + s.track : ''}\nDen ganzen Stream gibt es auf YouTube${s.yt ? ': https://youtu.be/' + s.yt : ' (@Kreids888).'}\n\n#simracing #iracing #kreids888`; }
+        else if (v.art === 'verpasst') { x = { ...basis, art: 'heute', modus: 'verpasst', wort: 'STREAM', wort2: 'VERPASST?', oben: 'REPLAY', unten: 'GANZER STREAM AUF TWITCH', tz: 'GESTERN LIVE' }; titel = `STREAM VERPASST? · ${GROSS(serie)}`;
+          text = `▶ Stream verpasst? ${serie}${s.track ? ' · ' + s.track : ''}\nDen ganzen Stream gibt es auf Twitch: twitch.tv/kreids888\n\n#simracing #iracing #kreids888`; }
         else { const l = v.liste.slice(0, 5); x = { ...basis, art: 'heute', modus: 'woche', wort: 'DIESE WOCHE', wort2: 'LIVE', tz: 'DIESE WOCHE', liste: l.map(y => ({ tag: tagKurz(y.liveMs), zeit: uhrVon(y.liveMs) + ' UHR', serie: GROSS(y.serie || y.titel || 'Stream') })) }; titel = 'DIESE WOCHE LIVE';
           text = `📅 Diese Woche live: ${v.liste.length} Streams\n${l.map(y => `${tagKurz(y.liveMs)} · ${uhrVon(y.liveMs)} Uhr · ${y.serie || y.titel}`).join('\n')}\n\n#simracing #iracing #live #kreids888`; }
         arbeit('🎬 Video wird gebaut …');
@@ -2930,14 +2930,14 @@
     if (!s) return null;
     const uhr = uhrVon(s.liveMs), std = Number(uhr.slice(0, 2)), basis = { serie: s.serie || s.titel || 'Simracing', track: s.track || '', zeit: uhr, wann: dz(s.liveMs).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'long', day: '2-digit', month: '2-digit' }) };
     if (typ === 'morgen') return { ...basis, wort: 'MORGEN', tz: std >= 17 ? 'MORGEN ABEND' : 'MORGEN' };
-    if (typ === 'verpasst') return { ...basis, modus: 'verpasst', wort: 'STREAM', wort2: 'VERPASST?', oben: 'REPLAY', unten: 'GANZER STREAM AUF YOUTUBE', tz: 'GESTERN LIVE' };
+    if (typ === 'verpasst') return { ...basis, modus: 'verpasst', wort: 'STREAM', wort2: 'VERPASST?', oben: 'REPLAY', unten: 'GANZER STREAM AUF TWITCH', tz: 'GESTERN LIVE' };
     const heute = tagVon(postMs) === tagVon(s.liveMs);
     return { ...basis, wort: heute ? 'HEUTE' : 'GLEICH', tz: !heute ? 'GLEICH' : std >= 17 ? 'HEUTE ABEND' : std >= 12 ? 'HEUTE NACHMITTAG' : 'HEUTE' };
   }
   function autoTexte(typ, x, s, n) {   // Titel und Text für einen neuen Vorschlag
     const ort = `${x.serie}${x.track ? ' · ' + x.track : ''}`;
     if (typ === 'morgen') return { titel: `MORGEN LIVE · ${GROSS(x.serie)}`, text: `🔴 Morgen live: ${ort} · ${x.zeit} Uhr\nSeid dabei!\n\n#simracing #iracing #live #kreids888` };
-    if (typ === 'verpasst') return { titel: `STREAM VERPASST? · ${GROSS(x.serie)}`, text: `▶ Stream verpasst? ${ort}\nDen ganzen Stream gibt es auf YouTube${s && s.yt ? ': https://youtu.be/' + s.yt : ' (@Kreids888).'}\n\n#simracing #iracing #kreids888` };
+    if (typ === 'verpasst') return { titel: `STREAM VERPASST? · ${GROSS(x.serie)}`, text: `▶ Stream verpasst? ${ort}\nDen ganzen Stream gibt es auf Twitch: twitch.tv/kreids888\n\n#simracing #iracing #kreids888` };
     if (typ === 'woche') return { titel: 'DIESE WOCHE LIVE', text: `📅 Diese Woche live: ${x.liste.length} Streams\n${x.liste.map(z => `${z.tag} · ${z.zeit} · ${z.serie}`).join('\n')}\n\n#simracing #iracing #live #kreids888` };
     return { titel: `TOP ${n} DER WOCHE`, text: `🏆 Top ${n} der Woche: Welcher Clip ist dein Favorit? Schreib die Nummer in die Kommentare 👇\n\n#simracing #iracing #kreids888` };
   }

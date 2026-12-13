@@ -89,7 +89,7 @@
       if (todo.length) { STAND = await igApi('GET', '/api/stand'); }
       // YouTube: Thumbnails der Rennen, die bald geplant werden, zeichnen und an den Worker geben
       const yt = STAND.youtube || {}, ytc = STAND.cfg.youtube || {};
-      if (yt.verbunden && ytc.aktiv !== false && window.K888Thumb) {
+      if (false && yt.verbunden && ytc.aktiv !== false && window.K888Thumb) {   // 13.12.2026: keine YouTube-Livestreams mehr (live auf Twitch)
         // bald geplant (Tage vorher) oder schon auf YouTube angelegt (z. B. „nächstes Rennen“, auch wenn weiter weg)
         const bald = rennenListe().filter(r => (r.typ === 'story' || r.typ === 'ank') && r.startMs > Date.now() && ((r.yt && r.yt.id) || r.startMs - Date.now() < ((ytc.tage || 3) + 1) * 86400000));
         let m = 0;
@@ -254,7 +254,7 @@
     const tk = STAND.tiktok || {}, ttTypen = ((STAND.cfg.tiktok || {}).typen) || [];
     if (tk.verbunden && p.bild && !(p.tiktok && p.tiktok.zeit)) k.push(kn('tiktok', '♪ An TikTok', '', 'Bild als Entwurf in deine TikTok-Inbox schicken'));
     const yt = STAND.youtube || {};
-    if (mitThumb && p.yt && yt.verbunden && p.startMs > Date.now()) k.push(`<button class="btn btn-ghost ki-k" data-aktion="yt-planen" data-rk="${esc(p.rennKey)}"><span>▶ ${p.yt.id ? 'YouTube aktualisieren' : 'Jetzt auf YouTube planen'}</span></button>`);
+    // 13.12.2026: kein „Auf YouTube planen“ mehr – live auf Twitch
     const h = [];
     if (p.status !== 'gepostet' && p.typ !== 'woche' && !NEUE_ARTEN.includes(p.typ)) {
       const rv = (p.thumb && p.thumb.video) || '';
@@ -274,11 +274,11 @@
     if (WARTET && WARTET.id === p.id) { const n = (KI[WARTET.quelle] || KI.gemini).name; h.push(`<div class="ki-hinweis gelb">${WARTET.quelle === 'chatgpt' ? '🤖' : '✨'} Wartet auf das Bild aus ${n}: im ${n}-Fenster Rechtsklick aufs Bild → „Bild kopieren“ → hier ins Fenster klicken (oder Strg+V). <button type="button" class="ki-link" data-aktion="ki-ab">Abbrechen</button></div>`); }
     if (p.kiFehler) h.push(`<div class="ki-hinweis">KI-Bild ging nicht (${esc(p.kiFehler)}). Bis dahin gibt es einen Ersatz-Hintergrund.</div>`);
     if (p.typ === 'story') h.push('<div class="ki-hinweis">Link-Sticker geht nur von Hand: „📥 Bild laden“ → in der Insta-App als Story posten → hier „✓ Hab ich selbst gepostet“.</div>');
-    if (p.typ === 'live' && p.status !== 'gepostet') h.push(`<div class="ki-hinweis">Geht von selbst raus, sobald du auf YouTube live bist (ab 45 Min. vor „Live ab“ bis 3 Std. danach)${modus === 'freigabe' ? ' – vorher freigeben' : ''}.</div>`);
+    if (p.typ === 'live' && p.status !== 'gepostet') h.push(`<div class="ki-hinweis">Geht von selbst raus, sobald du live bist (ab 45 Min. vor „Live ab“ bis 3 Std. danach)${modus === 'freigabe' ? ' – vorher freigeben' : ''}.</div>`);
     if (p.status === 'verpasst') h.push('<div class="ki-hinweis rot">Die Zeit ist vorbei, der Post ist nicht rausgegangen. „🚀 Jetzt posten“ schickt ihn sofort.</div>');
     const text = p.text ? `<details class="ki-text"><summary>Text unter dem Post</summary><pre>${esc(p.text)}</pre></details>` : '';
     // Status YouTube / TikTok
-    if (mitThumb && p.yt && yt.verbunden) {
+    if (false && mitThumb && p.yt && yt.verbunden) {   // 13.12.2026: YouTube-Livestreams aus
       if (p.yt.id) h.push(`<div class="ki-dim">▶ YouTube: geplant · <a class="ki-link" href="https://www.youtube.com/watch?v=${esc(p.yt.id)}" target="_blank" rel="noopener">ansehen</a>${p.yt.thumbH ? ' · Thumbnail drin' : ''}</div>`);
       else if (p.startMs > Date.now()) h.push(`<div class="ki-dim">▶ YouTube: wird automatisch geplant – ${(STAND.cfg.youtube || {}).naechstes !== false ? 'sobald das Rennen davor vorbei ist, spätestens ' : ''}${esc((STAND.cfg.youtube || {}).tage || 3)} Tage vorher</div>`);
       if (p.yt.fehler) h.push(`<div class="ki-hinweis rot">▶ YouTube: ${esc(p.yt.fehler)}</div>`);
@@ -338,10 +338,12 @@
     const status = !y.eingerichtet ? '<div class="ki-hinweis">Noch nicht eingerichtet: In Cloudflare fehlen GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET (siehe Anleitung).</div>'
       : y.verbunden ? `<div class="ki-konto gruen">● Verbunden${y.kanal ? ' mit <b>' + esc(y.kanal) + '</b>' : ''}</div>`
         : '<div class="ki-konto rot">● Nicht verbunden</div>';
-    return `<div class="ki-panel"><h3>▶ YouTube · Livestreams planen</h3>
+    return `<div class="ki-panel"><h3>▶ YouTube</h3>
       ${status}
       ${y.fehler ? `<div class="ki-hinweis rot">⚠ ${esc(y.fehler)}</div>` : ''}
       <div class="ki-knoepfe">${y.eingerichtet ? (y.verbunden ? '<button class="btn btn-ghost ki-k" data-aktion="trennen" data-wert="youtube"><span>Trennen</span></button>' : '<button class="btn btn-red ki-k" data-aktion="verbinden" data-wert="youtube"><span>Mit YouTube verbinden</span></button>') : ''}</div>
+      <div class="ki-dim">Live bist du auf Twitch: Hier wird kein Livestream mehr auf YouTube geplant. Die Verbindung bleibt für Shorts und Videos. Thumbnails gibt es weiter zum Laden.</div>
+      <div hidden><!-- 13.12.2026: YouTube-Livestreams aus (Felder bleiben nur fürs Speichern) -->
       <label class="chk"><input type="checkbox" id="ki-yt-an" ${c.aktiv !== false ? 'checked' : ''}> Rennen automatisch als Livestream planen (mit Thumbnail)</label>
       <label class="chk"><input type="checkbox" id="ki-yt-naechstes" ${c.naechstes !== false ? 'checked' : ''}> Nächstes Rennen gleich anlegen, sobald das vorige vorbei ist</label>
       <div class="ki-reihe">
@@ -356,6 +358,7 @@
       <div class="ki-dim">Platzhalter: {spruch} {strecke} {serie} {runde} {titel} {datum} {wochentag} {zeit} {klassen}. Der Spruch kommt vom Thumbnail. Titel höchstens 100 Zeichen.</div>
       <div class="ki-knoepfe"><button class="btn btn-red ki-k" data-aktion="kanal-speichern"><span>💾 Speichern</span></button></div>
       ${y.verbunden ? `<h3>📺 Angelegte Livestreams</h3><div class="ki-ytliste">${ytListeHtml()}</div>` : ''}
+      </div>
     </div>`;
   }
   // Übernommene Beschreibung + vom Dashboard angelegte Livestreams (kommt von YouTube, wird nachgeladen)
@@ -462,8 +465,6 @@
       <div class="ki-reihe"><div class="ki-fg"><label for="ki-monat-zeit">Uhrzeit</label><input id="ki-monat-zeit" type="time" value="${esc((cfg.monat || {}).zeit || '18:00')}"></div>${wohin('monat')}</div>
       <label class="chk"><input type="checkbox" id="ki-meilen-an" ${(cfg.meilen || {}).aktiv !== false ? 'checked' : ''}> Meilensteine (am Tag nach dem Rennen, SPR)</label>
       <div class="ki-reihe"><div class="ki-fg"><label for="ki-meilen-zeit">Uhrzeit</label><input id="ki-meilen-zeit" type="time" value="${esc((cfg.meilen || {}).zeit || '20:00')}"></div>${wohin('meilen')}</div>
-      <label class="chk"><input type="checkbox" id="ki-livestory-an" ${(cfg.live || {}).aktiv !== false ? 'checked' : ''}> „Jetzt live“ (sobald du auf YouTube live bist)</label>
-      <div class="ki-reihe">${wohin('live')}</div>
       <div class="ki-fg"><label>Posts für</label><div class="ki-reihe">${['Rennen', 'Stream', 'Training'].map(typ).join('')}</div></div>
       <div class="ki-fg"><label for="ki-live">„Live ab“ bei SPR-Rennen</label><select id="ki-live">
         <option value="quali" ${cfg.liveAb === 'quali' ? 'selected' : ''}>Quali-Start (Start + Training)</option>
@@ -521,7 +522,7 @@
         <div class="ki-fg"><label for="ki-f1">Farbe 1</label><input id="ki-f1" type="color" value="${esc(d.farbe1)}"></div>
         <div class="ki-fg"><label for="ki-f2">Farbe 2</label><input id="ki-f2" type="color" value="${esc(d.farbe2)}"></div>
       </div>
-      <div class="ki-fg"><label for="ki-livetext">„Live auf …“ (Story und Thumbnail)</label><input id="ki-livetext" type="text" value="${esc(d.liveText || '')}" placeholder="YouTube · @Kreids888"></div>
+      <div class="ki-fg"><label for="ki-livetext">„Live auf …“ (Story und Thumbnail)</label><input id="ki-livetext" type="text" value="${esc(d.liveText || '')}" placeholder="Twitch · kreids888"></div>
       <div class="ki-fg"><label for="ki-autos">Fahrzeuge fürs KI-Bild (optional)</label><input id="ki-autos" type="text" value="${esc(d.fahrzeuge || '')}" placeholder="leer = passend zur Serie, z. B. Porsche 911 GT3 Cup"></div>
       <div class="ki-knoepfe"><button class="btn btn-red ki-k" data-aktion="design"><span>💾 Aussehen speichern</span></button><span class="kt-dirty ki-ddirty">${DAENDERUNG ? '● Änderungen noch nicht gespeichert' : ''}</span></div>
       <div class="ki-dim">Danach werden alle Bilder automatisch neu gezeichnet.</div>
@@ -816,14 +817,12 @@
     if (p.bild && p.status !== 'gepostet') k.push(kn('manuell', '✓ Hab ich selbst gepostet', 'data-an="1"', 'Nur, wenn du es schon selbst in der Insta-App gepostet hast'));
     if (p.eigenesErgebnis) k.push(`<button class="btn btn-ghost ki-k" data-aktion="erg-weg" data-rk="${esc(p.rennKey)}"><span>✕ Ergebnis löschen</span></button>`);
     if (tk.verbunden && p.bild && !(p.tiktok && p.tiktok.zeit)) k.push(kn('tiktok', '♪ An TikTok'));
-    if (mitThumb && p.yt && yt.verbunden && p.startMs > Date.now()) k.push(`<button class="btn btn-ghost ki-k" data-aktion="yt-planen" data-rk="${esc(p.rennKey)}"><span>▶ ${p.yt.id ? 'YouTube aktualisieren' : 'Auf YouTube planen'}</span></button>`);
+    // 13.12.2026: kein „Auf YouTube planen“ mehr – live auf Twitch
     const h = [`<div class="kp-ziel">Geht an: ${kpZiele(p).replace('TikTok', 'TikTok (Entwurf)')}${p.gepostet && p.gepostet.zeit ? ` <span class="kp-dim">· gepostet ${esc(zeit(p.gepostet.zeit))}</span>` : ''}</div>`];
     if (p.fehler) h.push(`<div class="kp-hinweis rot">⚠ ${esc(p.fehler)}</div>`);
     if (p.status === 'verpasst') h.push('<div class="kp-hinweis rot">Zeit verpasst – „🚀 Jetzt posten“ schickt ihn sofort.</div>');
-    if (p.typ === 'live' && !istFertig(p)) h.push(`<div class="kp-hinweis">Geht von selbst raus, sobald du auf YouTube live bist (45 Min. vor bis 3 Std. nach „Live ab“)${modus === 'freigabe' ? ' – vorher freigeben' : ''}.</div>`);
+    if (p.typ === 'live' && !istFertig(p)) h.push(`<div class="kp-hinweis">Geht von selbst raus, sobald du live bist (45 Min. vor bis 3 Std. nach „Live ab“)${modus === 'freigabe' ? ' – vorher freigeben' : ''}.</div>`);
     if (p.typ === 'story' && alsStory) h.push('<div class="kp-hinweis">Link-Sticker geht nur von Hand: „📥 Bild laden“ → in der Insta-App posten → „✓ Hab ich selbst gepostet“.</div>');
-    if (mitThumb && p.yt && yt.verbunden && p.yt.id) h.push(`<div class="kp-tipp">▶ YouTube: geplant · <a class="ki-link" href="https://www.youtube.com/watch?v=${esc(p.yt.id)}" target="_blank" rel="noopener">ansehen</a></div>`);
-    if (p.yt && p.yt.fehler) h.push(`<div class="kp-hinweis rot">▶ YouTube: ${esc(p.yt.fehler)}</div>`);
     if (p.tiktok && p.tiktok.zeit) h.push(`<div class="kp-tipp">♪ TikTok: Entwurf gesendet ${esc(zeit(p.tiktok.zeit))}</div>`);
     const bild = p.video ? `<video src="${esc(p.video)}" poster="${esc(p.bild)}" muted loop playsinline controls preload="none"></video>` : `<img class="kp-vorschau" data-vorschau="${id}" src="${esc(p.bild || '')}" alt="">`;
     return `<div class="kp-editor" style="--f:${ART_FARBE[p.typ] || '#ff2d6f'}">
@@ -999,10 +998,7 @@
         await bildSenden(`/api/ytthumb/${encodeURIComponent(rk)}?h=${h}&s=${r.startMs}`, d.blob);
         for (const p of STAND.posts) if (p.rennKey === rk) p.ytThumbH = h;
       }
-      if (!(r.yt && r.yt.id)) return false;
-      await igApi('POST', `/api/youtube/${encodeURIComponent(rk)}/planen`, {});
-      YTLISTE = null;
-      return true;
+      return false;   // 13.12.2026: kein YouTube-Livestream mehr, das Thumbnail bleibt nur zum Laden
     },
     // Vorlage für alle geändert: alle kommenden Thumbnails neu zeichnen (der Worker bringt sie auf YouTube)
     ytAlleNeu() { abgleichen(); }
@@ -1170,7 +1166,7 @@
       tabelle: { aktiv: v('ki-tab-an').checked, zeit: v('ki-tab-zeit').value },
       monat: { aktiv: v('ki-monat-an').checked, zeit: v('ki-monat-zeit').value },
       meilen: { aktiv: v('ki-meilen-an').checked, zeit: v('ki-meilen-zeit').value },
-      live: { aktiv: v('ki-livestory-an').checked },
+      live: { aktiv: false },   // 13.12.2026: keine „Jetzt live“-Story
       format: Object.fromEntries([...BOX.querySelectorAll('[data-format]')].map(x => [x.dataset.format, x.value])),
       typen: [...BOX.querySelectorAll('[data-typ]')].filter(x => x.checked).map(x => x.dataset.typ),
       liveAb: v('ki-live').value,
@@ -1229,7 +1225,7 @@
     if (a === 'discord-test') return ausfuehren(b, async () => { await igApi('POST', '/api/discord/test', {}); meldung('Test-Nachricht ist raus – schau in den Discord.'); await laden(true); });
     if (a === 'kanal-speichern') return ausfuehren(b, async () => {
       await igApi('POST', '/api/einstellungen', { cfg: kanaeleAusFormular() });
-      meldung('Gespeichert. Schon angelegte Livestreams werden beim nächsten Lauf angepasst.'); YTLISTE = null; await laden();
+      meldung('Gespeichert.'); YTLISTE = null; await laden();
     });
     if (a === 'yt-neu') { ev.preventDefault(); YTLISTE = null; const x = BOX.querySelector('.ki-ytbeschr'); if (x) x.innerHTML = ytBeschrHtml(); return ytListeLaden(true); }
     if (a === 'yt-planen') return ausfuehren(b, async () => {
