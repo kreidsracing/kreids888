@@ -46,7 +46,7 @@ const CFG_STANDARD = {
   tabelle: { aktiv: true, zeit: '18:00' },   // Tabellenstand 2 Tage nach dem Rennen
   monat: { aktiv: true, zeit: '18:00' },     // Monatsbilanz am 1. des Monats
   meilen: { aktiv: true, zeit: '20:00' },    // Meilenstein am Tag nach dem Rennen
-  live: { aktiv: true },                     // „Jetzt live“-Story, sobald der Stream läuft
+  live: { aktiv: false },                    // „Jetzt live“-Story: aus (13.12.2026, Stream läuft auf Twitch, der Post „Live ab xx Uhr“ reicht)
   // Vorlagen-Wechsel pro Art: reihe | zufall | fest (+ fest = Vorlagen-ID), kreids = fertiges Kreids-Design mit im Wechsel
   vorlagen: { ank: { modus: 'reihe', kreids: true, fest: '' }, story: { modus: 'reihe', kreids: true, fest: '' }, erg: { modus: 'reihe', kreids: true, fest: '' }, woche: { modus: 'reihe', kreids: true, fest: '' } },
   // YouTube: geplanter Livestream pro Rennen (X Tage vorher), Thumbnail kommt automatisch aus dem Editor
@@ -69,8 +69,12 @@ const CFG_STANDARD = {
   textMonat: '📅 Mein {monat} in Zahlen\n🏁 Rennen: {rennen} · 🥇 Siege: {siege} · 🏆 Podien: {podien}\n⭐ Bestes Rennen: {bestes}\n\nWie lief dein Monat? 👇\n#simracing #iracing #kreids888',
   textMeilen: '🏆 {meilenstein}!\nDanke an alle, die dabei sind 🙏\n{serie} · {strecke} · {datum}\n\n#simracing #iracing #kreids888'
 };
+// 13.12.2026: live auf Twitch (YouTube und TikTok bekommen weiter Videos). Alte Texte mit „YouTube“ werden beim Laden umgestellt.
+const TWITCH = 'https://www.twitch.tv/kreids888';
+const LIVE_TEXT = 'Twitch · kreids888';
+const aufTwitch = t => String(t || '').replace(/live auf youtube/gi, m => m[0] === 'L' ? 'Live auf Twitch' : 'live auf Twitch');
 const DESIGN_STANDARD = {
-  farbe1: '#e11324', farbe2: '#ffffff', liveText: 'YouTube · @Kreids888', fahrzeuge: '',
+  farbe1: '#e11324', farbe2: '#ffffff', liveText: LIVE_TEXT, fahrzeuge: '',
   logoUrl: 'https://i.postimg.cc/cC8FkHnv/kreidslogo-twitch-u-yt-3.png', logoVersion: 1,
   team: '', teamSchwarz: true,                  // Team-Bild aus f2f-motorsport.com/team/bilder
   logoAn: true, teamAn: true, spruchAn: true,   // Ebenen ein/aus
@@ -144,7 +148,7 @@ function cfgPruefen(e) {
   c.tabelle = { aktiv: tb.aktiv !== false, zeit: istUhrzeit(tb.zeit) ? tb.zeit : '18:00' };
   c.monat = { aktiv: mo.aktiv !== false, zeit: istUhrzeit(mo.zeit) ? mo.zeit : '18:00' };
   c.meilen = { aktiv: me.aktiv !== false, zeit: istUhrzeit(me.zeit) ? me.zeit : '20:00' };
-  c.live = { aktiv: li.aktiv !== false };
+  c.live = { aktiv: false };   // 13.12.2026: keine „Jetzt live“-Story mehr (li bleibt ungenutzt)
   const fo = e.format || {};
   c.format = {};
   for (const t of ['ank', 'story', 'erg', 'woche', 'tab', 'monat', 'meilen', 'live']) if (fo[t] === 'beitrag' || fo[t] === 'story') c.format[t] = fo[t];
@@ -162,6 +166,7 @@ function cfgPruefen(e) {
   c.text = typeof e.text === 'string' && e.text.trim() ? e.text.slice(0, 2000) : CFG_STANDARD.text;
   c.textErgebnis = typeof e.textErgebnis === 'string' && e.textErgebnis.trim() ? e.textErgebnis.slice(0, 2000) : CFG_STANDARD.textErgebnis;
   for (const k of ['textTabelle', 'textMonat', 'textMeilen']) c[k] = typeof e[k] === 'string' && e[k].trim() ? e[k].slice(0, 2000) : CFG_STANDARD[k];
+  for (const k of ['text', 'textErgebnis', 'textTabelle', 'textMonat', 'textMeilen']) c[k] = aufTwitch(c[k]);   // 13.12.2026: live auf Twitch statt YouTube
   return c;
 }
 async function ladeCfg(s) {
@@ -181,7 +186,11 @@ async function ladeCfg(s) {
     vorlagen: { ...CFG_STANDARD.vorlagen, ...(c.vorlagen || {}) }
   });
 }
-async function ladeDesign(s) { return { ...DESIGN_STANDARD, ...((await s.lies('design')) || {}) }; }
+async function ladeDesign(s) {
+  const d = { ...DESIGN_STANDARD, ...((await s.lies('design')) || {}) };
+  if (/youtube/i.test(d.liveText || '')) d.liveText = LIVE_TEXT;   // „Live auf …“ zeigt jetzt Twitch (13.12.2026)
+  return d;
+}
 const farbeOk = f => /^#[0-9a-f]{6}$/i.test(String(f || ''));
 
 // ─── Daten: Streamkalender + SPR-Ergebnisse + eigene Ergebnisse ──
@@ -327,7 +336,7 @@ async function veroeffentlichen(env, s, post, design, cfg) {
     });
     zust.gepostet = { zeit: Date.now(), mediaId };
     zust.fehler = '';
-    if (post.typ !== 'live') await dcMelden(s, async () => {   // „Jetzt live“ meldet der YouTube-Teil
+    if (post.typ !== 'live') await dcMelden(s, async () => {   // „Jetzt live“ meldet Teil 1d
       let link = ''; try { link = (await pruefen(token, mediaId)).link || ''; } catch (e) { /* ohne Link */ }
       zust.gepostet.link = link;
       const story = istStory(post.typ, cfg), name = ART_NAME[post.typ] || 'Post', t = textTeile(story ? '' : bildtext(post, cfg, design, zust.werte, zust.edit));
@@ -419,6 +428,7 @@ async function ytEinRennen(env, s, zugang, r, cfg, erzwingen, beschr) {
   await s.schreib('yt:' + r.rennKey, z);
   return z;
 }
+const YT_LIVE_AUS = true;
 // Läuft gerade noch ein vom Dashboard angelegter Livestream? Vorbei = auf YouTube beendet, spätestens 4 Std. nach Live-Beginn.
 const YT_VORBEI_NACH = 4 * 3600000;
 async function ytLaeuftNoch(s, zugang, jetzt) {
@@ -437,6 +447,7 @@ async function ytLaeuftNoch(s, zugang, jetzt) {
   return false;
 }
 async function ytAbgleich(env, s, plan, cfg, jetzt) {
+  if (YT_LIVE_AUS) return;   // 13.12.2026: Streams laufen auf Twitch – keine YouTube-Livestreams mehr anlegen (Thumbnail gibt es weiter zum Laden)
   if (!cfg.youtube.aktiv || !ytEingerichtet(env) || !(await s.lies('yt:token'))) return;
   const zugang = await ytZugang(env, s);
   const thrs = await s.liste('thr:');
@@ -546,7 +557,7 @@ async function clipStrom(env, s, c) {
   return (await strom(new Request('https://intern/'), s, `cvteil:${c.id}:${c.video.v}:`, c.video.teile, n, 'video/mp4')).body;
 }
 // Posten: Instagram-Reel (wahlweise als Test-Reel) und TikTok-Entwurf, jedes mit eigenen Versuchen
-// 🔴 Jeder Clip zeigt auf YouTube (NEU 20.11.2026): Kanal und nächster geplanter Stream, gerechnet beim Posten (also immer aktuell)
+// 🔴 Jeder Clip zeigt auf den nächsten Stream (NEU 20.11.2026, ab 13.12.2026 live auf Twitch), gerechnet beim Posten (also immer aktuell)
 const YT_KANAL = 'https://www.youtube.com/@Kreids888';
 const TRAILER_VOR = 2.5 * 3600000;   // 🔴 Stream-Trailer gehen 2,5 Stunden vor „Live ab“ raus (das Dashboard baut sie)
 // Alle kommenden Streams, auch wenn Story und Ankündigung aus sind (für die Stream-Trailer)
@@ -556,8 +567,8 @@ async function streamHinweis(s) {
     const jetzt = Date.now(), plan = planStreams(await datenLaden(s), await ladeCfg(s), jetzt);   // nur echte Streams (der Wochenplan-Post hat Montag 00:00 als Zeit und ist kein Stream)
     const n = plan.filter(p => p.liveMs > jetzt && p.liveMs < jetzt + 14 * 86400000).sort((a, b) => a.liveMs - b.liveMs)[0];
     if (!n) return null;
-    const b = berlin(n.liveMs), z = (await s.lies('yt:' + rennKey(n.id))) || {};
-    return { wann: `${b.wt} ${b.tag} ${b.zeit} Uhr`, link: z.id ? 'https://youtu.be/' + z.id : YT_KANAL + '/live' };
+    const b = berlin(n.liveMs);
+    return { wann: `${b.wt} ${b.tag} ${b.zeit} Uhr`, link: TWITCH };   // live auf Twitch (13.12.2026)
   } catch (e) { return null; }
 }
 async function clipPosten(env, s, id, opt = {}) {
@@ -570,7 +581,7 @@ async function clipPosten(env, s, id, opt = {}) {
   const videoUrl = c.video ? `${env.ORIGIN}/cvideo/${id}/${c.video.v}.mp4` : '', cfg = await ladeClipCfg(s);
   const text = textMitTags(c.text || '');   // #simracing #iracing #gt3 #crash am Ende der ersten Zeile (auch bei schon angelegten Clips)
   const strm = await streamHinweis(s);
-  const textIg = `${text.trim()}\n\n🔴 Mehr davon live auf YouTube: @Kreids888${strm ? `\nNächster Stream: ${strm.wann}` : ''}`;
+  const textIg = `${text.trim()}\n\n🔴 Mehr davon live auf Twitch: kreids888${strm ? `\nNächster Stream: ${strm.wann}` : ''}`;
   if (c.insta && !c.gepostet && opt.insta !== false) {
     try {
       const token = await aktuellerToken(env, s);
@@ -763,10 +774,9 @@ async function zyklus(env) {
       const dl = (await s.lies('dc:live')) || {};
       if (live && !dl.an) {
         if (jetzt - (dl.gemeldet || 0) > 2 * 3600000) {
-          let z = null;   // passender, vom Dashboard geplanter Livestream (Live-Beginn ±3 Std.)
-          for (const [k, x] of Object.entries(await s.liste('yt:'))) if (!YT_META.includes(k) && x && x.id && Math.abs((x.liveMs || x.startMs || 0) - jetzt) < 3 * 3600000) z = x;
-          await dcMelden(s, () => discordMelden(env, { text: '🔴 **Kreids888 ist jetzt live!**', titel: (z && z.titel) || 'Jetzt live auf YouTube',
-            link: z ? 'https://youtu.be/' + z.id : 'https://www.youtube.com/@Kreids888/live', bild: z ? `https://i.ytimg.com/vi/${z.id}/hqdefault.jpg` : '', farbe: FARBE.youtube, fuss: 'YouTube · live' }));
+          // 13.12.2026: live auf Twitch
+          await dcMelden(s, () => discordMelden(env, { text: '🔴 **Kreids888 ist jetzt live!**', titel: 'Jetzt live auf Twitch',
+            link: TWITCH, bild: '', farbe: FARBE.twitch, fuss: 'Twitch · live' }));
           dl.gemeldet = jetzt;
         }
         await s.schreib('dc:live', { ...dl, an: true });

@@ -5,7 +5,7 @@
 // Webhook-Link als Geheimnis im Cloudflare-Dashboard (Worker kreids-insta): DISCORD_WEBHOOK – kommt nie in den Code
 // ═══════════════════════════════════════════════════════════
 export const ART_NAME = { ank: 'Ankündigung', story: 'Raceday', erg: 'Rennergebnis', woche: 'Wochenplan', tab: 'Tabellenstand', monat: 'Monatsbilanz', meilen: 'Meilenstein', live: 'Jetzt live' };
-export const FARBE = { instagram: 0xe1306c, youtube: 0xff0000, test: 0x5865f2 };
+export const FARBE = { instagram: 0xe1306c, youtube: 0xff0000, twitch: 0x9146ff, test: 0x5865f2 };
 const webhook = env => String(env.DISCORD_WEBHOOK || '').trim();
 export const discordEingerichtet = env => /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/.test(webhook(env));
 const kurz = (t, n) => { const s = String(t || '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
