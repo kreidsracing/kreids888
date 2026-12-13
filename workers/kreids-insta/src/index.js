@@ -221,6 +221,15 @@ function bildTyp(u8) {
   if (u8[0] === 0x47 && u8[1] === 0x49) return 'image/gif';
   return '';
 }
+// Schrift-Datei erkennen (TTF, OTF, WOFF, WOFF2)
+function schriftTyp(u8) {
+  const k = String.fromCharCode(u8[0], u8[1], u8[2], u8[3]);
+  if (k === 'wOF2') return 'font/woff2';
+  if (k === 'wOFF') return 'font/woff';
+  if (k === 'OTTO') return 'font/otf';
+  if ((u8[0] === 0 && u8[1] === 1 && u8[2] === 0 && u8[3] === 0) || k === 'true') return 'font/ttf';
+  return '';
+}
 // Bild aus dem Netz (Logo, Kalender-Bild) unverändert durchreichen – mit CORS, damit der Browser damit zeichnen darf
 async function durchreichen(url) {
   url = String(url || '').trim();
@@ -524,6 +533,9 @@ function clipPruefen(c, b) {
   if (n.kar) { n.youtube = false; n.test = false; }   // NEU 24.11.2026: Karussell darf auch zu TikTok (Foto-Entwurf), YouTube kann keine Bilder
   if (n.quer) { n.insta = false; n.tiktok = false; n.youtube = true; n.test = false; n.kar = false; }   // ▶ quer geht nur zu YouTube
   for (const k of ['auto', 'frei', 'aus']) if (b[k] !== undefined) n[k] = b[k] === true;
+  if (typeof b.kreativ === 'string') n.kreativ = b.kreativ.replace(/[^a-z0-9]/g, '').slice(0, 40);              // 🎨 Kreativ-Post (NEU 13.12.2026): gehört zu diesem Entwurf
+  if (b.story !== undefined) n.story = b.story === true;                                                     // … und geht als Story raus (Bild oder Video)
+  if (n.kreativ) { n.youtube = false; n.test = false; }
   if (typeof b.einst === 'string') n.einst = b.einst.slice(0, 6000);                                         // ✏️ Einstellungen eines automatischen Posts (zum Bearbeiten)                     // 🤖 von selbst gebaut · ✓ freigegeben · ✕ nicht posten
   return n;
 }
@@ -581,7 +593,7 @@ async function clipPosten(env, s, id, opt = {}) {
   const videoUrl = c.video ? `${env.ORIGIN}/cvideo/${id}/${c.video.v}.mp4` : '', cfg = await ladeClipCfg(s);
   const text = textMitTags(c.text || '');   // #simracing #iracing #gt3 #crash am Ende der ersten Zeile (auch bei schon angelegten Clips)
   const strm = await streamHinweis(s);
-  const textIg = `${text.trim()}\n\n🔴 Mehr davon live auf Twitch: kreids888${strm ? `\nNächster Stream: ${strm.wann}` : ''}`;
+  const textIg = c.kreativ ? text.trim() : `${text.trim()}\n\n🔴 Mehr davon live auf Twitch: kreids888${strm ? `\nNächster Stream: ${strm.wann}` : ''}`;   // 🎨 Kreativ: genau dein Text
   if (c.insta && !c.gepostet && opt.insta !== false) {
     try {
       const token = await aktuellerToken(env, s);
@@ -590,7 +602,9 @@ async function clipPosten(env, s, id, opt = {}) {
       if (!k.verbunden) throw new Error(k.fehler || 'Instagram nicht verbunden.');
       // Test-Reel ging zuletzt nicht → eine Woche lang gleich normal posten, dann wieder probieren
       let test = !c.karussell && c.test !== false && cfg.test && !(cfg.testFehler && Date.now() - cfg.testFehlerZeit < 7 * 86400000), mediaId;
-      try { mediaId = c.karussell ? await karussellPosten({ token, uid: k.user_id, bildUrls: karUrls(env, c), text: textIg }) : await posten({ token, uid: k.user_id, videoUrl, typ: 'reel', text: textIg, thumbMs: c.thumbMs || 0, test }); }
+      const einzeln = c.kreativ && (c.story || (c.karussell && c.karussell.n === 1));   // 🎨 Kreativ: ein Bild, Story-Bild oder Story-Video
+      try { mediaId = einzeln ? await posten({ token, uid: k.user_id, bildUrl: c.karussell ? karUrls(env, c)[0] : '', videoUrl: c.karussell ? '' : videoUrl, typ: c.story ? 'story' : 'ank', text: textIg })
+        : c.karussell ? await karussellPosten({ token, uid: k.user_id, bildUrls: karUrls(env, c), text: textIg }) : await posten({ token, uid: k.user_id, videoUrl, typ: 'reel', text: textIg, thumbMs: c.thumbMs || 0, test }); }
       catch (e) {
         const msg = String((e && e.message) || e);
         if (!test || /verarbeiten/.test(msg)) throw e;
@@ -603,9 +617,10 @@ async function clipPosten(env, s, id, opt = {}) {
       try { c.gepostet.link = (await pruefen(token, mediaId)).link || ''; } catch (e) { /* Link ist nur schön */ }
       c.fehler = '';
       const t = textTeile(text);
-      await dcMelden(s, () => discordMelden(env, { text: (c.karussell ? '🖼 Neues Karussell auf Instagram' : '🎬 Neues Reel auf Instagram') + (test ? ' (Test-Reel)' : ''), titel: t.titel || c.titel || 'Neues Reel',
+      const art = c.kreativ ? (c.story ? 'Story' : c.karussell ? (c.karussell.n > 1 ? 'Karussell' : 'Beitrag') : 'Reel') : '';
+      await dcMelden(s, () => discordMelden(env, { text: art ? `🎨 Neuer Instagram-${art === 'Story' ? 'Story' : art === 'Reel' ? 'Reel' : art === 'Karussell' ? 'Karussell' : 'Beitrag'}` : (c.karussell ? '🖼 Neues Karussell auf Instagram' : '🎬 Neues Reel auf Instagram') + (test ? ' (Test-Reel)' : ''), titel: t.titel || c.titel || 'Neues Reel',
         link: c.gepostet.link || (k.username ? `https://www.instagram.com/${k.username}/reels/` : ''), beschreibung: t.rest, bild: `${env.ORIGIN}/cbild/${id}.jpg`,
-        farbe: FARBE.instagram, fuss: c.karussell ? 'Instagram · Karussell' : test ? 'Instagram · Test-Reel (zuerst für Nicht-Follower)' : 'Instagram · Reel' }));
+        farbe: FARBE.instagram, fuss: art ? 'Instagram · ' + art : c.karussell ? 'Instagram · Karussell' : test ? 'Instagram · Test-Reel (zuerst für Nicht-Follower)' : 'Instagram · Reel' }));
     } catch (e) { c.fehler = String((e && e.message) || e).slice(0, 400); c.versuche = (c.versuche || 0) + 1; }
   }
   if (c.tiktok && !c.tt && opt.tiktok !== false && ttEingerichtet(env) && await s.lies('tt:token')) {
@@ -659,7 +674,8 @@ async function clipsListe(env, s) {
     quer: !!c.quer, ytq: c.ytq ? { id: c.ytq.id, zeit: c.ytq.zeit || 0, studio: 'https://studio.youtube.com/video/' + c.ytq.id + '/edit', bild: !!c.ytq.bild } : null,
     zahlen: c.zahlen || null, trailer: c.trailer || '', trailerLive: c.trailerLive || 0, quelle: c.quelle || '', nr: c.nr || 0,
     auto: istAuto(c), frei: !!c.frei, aus: !!c.aus, einst: c.einst || '',
-    kar: !!c.kar, karussell: c.karussell ? c.karussell.n : 0, kbilder: c.karussell && !c.weg ? karUrls(env, c) : []
+    kar: !!c.kar, karussell: c.karussell ? c.karussell.n : 0, kbilder: c.karussell && !c.weg ? karUrls(env, c) : [],
+    kreativ: c.kreativ || '', story: !!c.story
   }));
 }
 
@@ -971,7 +987,7 @@ async function stand(env, s) {
     const rk = rennKey(p.id), alt = kbus['kbu:' + rk];
     if (p.kalenderBild && (!alt || alt.url !== p.kalenderBild)) { const neu = { url: p.kalenderBild, startMs: p.startMs }; await s.schreib('kbu:' + rk, neu); kbus['kbu:' + rk] = neu; }
   }
-  const [vorlagenRoh, ablageRoh, videosRoh] = await Promise.all([s.liste('vorlage:'), s.liste('ablageinfo:'), s.liste('video:')]);
+  const [vorlagenRoh, ablageRoh, videosRoh, kreativRoh, schriftRoh] = await Promise.all([s.liste('vorlage:'), s.liste('ablageinfo:'), s.liste('video:'), s.liste('kreativ:'), s.liste('schriftinfo:')]);
   const vorlagen = Object.values(vorlagenRoh).filter(v => v && v.id).sort((a, b) => (a.erstellt || 0) - (b.erstellt || 0));
   const vVersion = Object.fromEntries(vorlagen.map(v => [v.id, v.v || 0]));
   await vorlagenZuteilen(s, plan, st, vorlagen, cfg);
@@ -1041,6 +1057,8 @@ async function stand(env, s) {
   return {
     clips, clipcfg, streams, streamsAlt, clipnr: clipnr || {},
     erledigt, vorlagen,
+    kreativ: Object.values(kreativRoh).filter(v => v && v.id).sort((a, b) => (b.v || 0) - (a.v || 0)),   // 🎨 Kreativ-Entwürfe (NEU 13.12.2026)
+    schriften: Object.entries(schriftRoh).map(([k, a]) => ({ id: k.slice(12), name: a.name || 'Schrift', url: `${env.ORIGIN}/schrift/${k.slice(12)}`, zeit: a.zeit || 0 })).sort((a, b) => a.zeit - b.zeit),
     videos: Object.entries(videosRoh).filter(([, v]) => v && v.fertig).map(([k, v]) => ({ id: k.slice(6), name: v.name || '', ton: !!v.ton, dauer: v.dauer || 0, url: `${env.ORIGIN}/video/${k.slice(6)}`, zeit: v.zeit || 0 })).sort((a, b) => b.zeit - a.zeit),
     ablage: Object.entries(ablageRoh).map(([k, a]) => ({ id: k.slice(11), name: a.name || '', url: `${env.ORIGIN}/ablage/${k.slice(11)}`, zeit: a.zeit || 0 })).sort((a, b) => b.zeit - a.zeit),
     cfg, design: { ...design, logoBild: design.logoUrl ? `${env.ORIGIN}/logo.png?v=${kurzHash(design.logoUrl)}` : '' },
@@ -1149,7 +1167,7 @@ async function api(req, env, url) {
     }
     if (was === 'kfertig') {
       const v = Number(url.searchParams.get('v')) || 0, n = Number((await json()).n) || 0;
-      const da = n >= 2 && n <= 10 ? await s.vorhanden(`ckar:${id}:${v}:`, n) : 0;
+      const da = n >= (c.kreativ ? 1 : 2) && n <= 10 ? await s.vorhanden(`ckar:${id}:${v}:`, n) : 0;   // 🎨 Kreativ: auch ein einzelnes Bild
       if (!v || da !== n) return fehler(`Karussell unvollständig (${da} von ${n}).`);
       const alt = c.karussell;
       c.karussell = { v, n, zeit: Date.now() }; c.kar = true; c.youtube = false; c.test = false; c.fehler = '';   // TikTok bleibt, wie im Dashboard gewählt
@@ -1259,6 +1277,36 @@ async function api(req, env, url) {
     const z = await ytEinRennen(env, s, zugang, r, cfg, true, await ytBeschreibung(s, zugang, cfg));
     return z.fehler ? fehler(z.fehler, 502) : antwort({ ok: true, id: z.id });
   }
+  // ─── 🎨 Kreativ (NEU 13.12.2026): eigene Posts frei gestalten, bis zu 10 Seiten ───
+  if (pfad === '/api/kreativ' && req.method === 'POST') {
+    const v = (await json()).entwurf;
+    const t = JSON.stringify(v || null);
+    const seitenOk = v && Array.isArray(v.seiten) && v.seiten.length >= 1 && v.seiten.length <= 10 && v.seiten.every(x => x && typeof x === 'object' && Array.isArray(x.elemente) && x.hg && typeof x.hg === 'object');
+    if (!v || typeof v !== 'object' || !seitenOk || !['feed', 'story'].includes(v.format) || t.length > 150000) return fehler(t.length > 150000 ? 'Entwurf zu groß (zu viele Ebenen).' : 'Entwurf ungültig.');
+    if (v.format === 'story' && v.seiten.length > 1) return fehler('Eine Story hat nur eine Seite.');
+    const id = /^[a-z0-9]{6,40}$/.test(String(v.id || '')) ? v.id : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const alt = await s.lies('kreativ:' + id);
+    const pm = Number(v.postMs) || 0;
+    const neu = { id, name: String(v.name || 'Post').replace(/[<>]/g, '').slice(0, 60), format: v.format, dauer: Math.max(2, Math.min(15, Number(v.dauer) || 8)),
+      seiten: v.seiten.map(x => ({ hg: x.hg, elemente: x.elemente })), text: String(v.text || '').replace(/[<>]/g, '').slice(0, 2200), postMs: pm > 0 ? pm : 0, tiktok: v.tiktok === true,
+      clip: /^[a-z0-9]{1,40}$/.test(String(v.clip || '')) ? v.clip : '', v: Date.now(), erstellt: (alt && alt.erstellt) || Date.now() };
+    await s.schreib('kreativ:' + id, neu);
+    return antwort({ ok: true, id, v: neu.v });
+  }
+  const kw = pfad.match(/^\/api\/kreativ\/([a-z0-9]{1,40})\/weg$/);
+  if (kw && req.method === 'POST') { await s.loesch(['kreativ:' + kw[1]]); return antwort({ ok: true }); }
+  // Eigene Schriften (TTF, OTF, WOFF, WOFF2 bis 1,5 MB) – für Kreativ und Vorlagen
+  if (pfad === '/api/schrift' && req.method === 'POST') {
+    const u8 = new Uint8Array(await req.arrayBuffer());
+    const typ = schriftTyp(u8);
+    if (u8.length < 1000 || u8.length > 1.5e6 || !typ) return fehler('Bitte eine Schrift-Datei (TTF, OTF, WOFF oder WOFF2) bis 1,5 MB.');
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await s.schreibGross('schrift:' + id, u8);
+    await s.schreib('schriftinfo:' + id, { name: String(url.searchParams.get('name') || 'Schrift').replace(/[<>"]/g, '').slice(0, 40), typ, zeit: Date.now() });
+    return antwort({ ok: true, id, url: `${env.ORIGIN}/schrift/${id}` });
+  }
+  const sw = pfad.match(/^\/api\/schrift\/([a-z0-9]{1,40})\/weg$/);
+  if (sw && req.method === 'POST') { await s.loesch(['schrift:' + sw[1], 'schriftinfo:' + sw[1]]); return antwort({ ok: true }); }
   // ─── Vorlagen ───
   if (pfad === '/api/vorlage' && req.method === 'POST') {
     const body = await json(), v = body.vorlage;
@@ -1642,6 +1690,13 @@ export default {
         const u8 = await speicher(env).liesGross('cbild:' + cb[1]);
         if (!u8) return new Response('Kein Bild', { status: 404, headers: CORS });
         return new Response(u8, { headers: { 'Content-Type': bildTyp(u8) || 'image/jpeg', 'Cache-Control': 'public, max-age=86400', ...CORS } });
+      }
+      // Eigene Schrift (für Kreativ und Vorlagen, NEU 13.12.2026)
+      const sf = url.pathname.match(/^\/schrift\/([a-z0-9]{1,40})$/);
+      if (sf && req.method === 'GET') {
+        const u8 = await speicher(env).liesGross('schrift:' + sf[1]);
+        if (!u8) return new Response('Keine Schrift', { status: 404, headers: CORS });
+        return new Response(u8, { headers: { 'Content-Type': schriftTyp(u8) || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable', ...CORS } });
       }
       // Eigenes Bild aus der Ablage (für Vorlagen)
       const ab = url.pathname.match(/^\/ablage\/([a-z0-9]{1,40})$/);
