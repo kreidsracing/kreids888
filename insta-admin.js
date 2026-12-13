@@ -296,7 +296,7 @@
       ? `Rennen vom ${esc(new Date(p.startMs).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit' }))} · <b>${esc(p.platz)}</b>`
       : `Live ab ${esc(zeit(p.liveMs).split(' · ')[1] || '')} Uhr`;
     return `<div class="ki-post">
-      ${bild}${mitThumb ? thumbFeld(p) : ''}
+      ${bild}
       <div class="ki-info">
         <div class="ki-kopf"><b>${TYP[p.typ] || p.typ}</b><span class="ki-chip ${stFarbe}">${stText}</span>${p.art && p.art !== 'Rennen' && p.typ !== 'monat' ? `<span class="ki-chip grau">${esc(p.art)}</span>` : ''}</div>
         <div class="ki-titel">${titel(p)}</div>
@@ -694,6 +694,15 @@
     } catch (e) { meldung(/tainted|insecure|SecurityError/i.test(String(e && (e.name + e.message))) ? 'Der Browser gibt das Bild aus diesem Video nicht frei. Bitte das Video neu hochladen.' : (e.message || String(e)), 1); }
   }
   const kpMini = (bild, hoch, leer) => bild ? `<span class="kp-mini${hoch ? ' hoch' : ''}"><img src="${esc(bild)}" alt="" loading="lazy"></span>` : `<span class="kp-mini${hoch ? ' hoch' : ''} leer">${leer || ''}</span>`;
+  // 13.12.2026: im Kalender steht an jeder Karte, ob freigegeben, wartend oder automatisch
+  function kpKurz(p) {
+    if (p.status === 'gepostet') return ['✓ Gepostet', 'gruen'];
+    if (p.status === 'wartet') return ['⏳ Wartet auf Freigabe', 'gelb'];
+    if (p.status === 'geplant') return [p.freigegeben ? '✓ Freigegeben' : '▶ Geht von selbst', 'blau'];
+    return kpStatus(p);
+  }
+  const clipKurz = c => clipRaus(c) ? ['✓ Gepostet', 'gruen'] : c.aus ? ['✕ Wird nicht gepostet', 'grau'] : (c.fehler || (c.quer && c.ytFehler)) ? ['⚠ Fehler', 'rot']
+    : clipWartet(c) ? ['⏳ Wartet auf Freigabe', 'gelb'] : c.frei ? ['✓ Freigegeben', 'blau'] : ['▶ Geht von selbst', 'blau'];
   function kpStatus(p) {
     if (p.status === 'gepostet') return ['Gepostet', 'gruen'];
     return STATUS[p.status] ? [p.status === 'wartet' ? 'Wartet' : STATUS[p.status][0], STATUS[p.status][1]] : ['?', 'grau'];
@@ -740,11 +749,11 @@
       const t = tagPlus(von, i), hier = liste.filter(e => e.tag === t);
       return `<div class="kp-kt${t === heute ? ' heute' : ''}${t < heute ? ' vorbei' : ''}"><div class="kp-ktkopf"><b>${wtag(t)}</b> ${tagMon(t)}</div>
         ${hier.map(e => {
-          if (e.c) return `<button type="button" class="kp-karte" style="--f:${ART_FARBE.clip}" data-aktion="reiter" data-wert="clips" data-clip="${esc(e.c.id)}" title="${esc(clipName(e.c) + (e.c.titel ? ' · ' + e.c.titel : ''))}">${e.c.bild ? `<img src="${esc(e.c.bild)}" alt="" loading="lazy" class="${e.c.kar || e.c.quer ? '' : 'hoch'}">` : ''}<span class="kp-kzeit">${esc(uhrzeit(e.ms))}</span><span class="kp-ktext">${clipInfo(e.c).emoji || '🎬'} ${esc(clipName(e.c))}</span>${e.c.titel ? `<span class="kp-ktitel">${esc(e.c.titel)}</span>` : ''}<span class="kp-kziel">${clipZiele(e.c)}</span><i class="kp-dot ${clipRaus(e.c) ? 'gruen' : clipWartet(e.c) ? 'gelb' : 'blau'}"${clipWartet(e.c) ? ' title="Wartet auf Freigabe"' : ''}></i></button>`;
+          if (e.c) return `<button type="button" class="kp-karte" style="--f:${ART_FARBE.clip}" data-aktion="reiter" data-wert="clips" data-clip="${esc(e.c.id)}" title="${esc(clipName(e.c) + (e.c.titel ? ' · ' + e.c.titel : ''))}">${e.c.bild ? `<img src="${esc(e.c.bild)}" alt="" loading="lazy" class="${e.c.kar || e.c.quer ? '' : 'hoch'}">` : ''}<span class="kp-kzeit">${esc(uhrzeit(e.ms))}</span><span class="kp-ktext">${clipInfo(e.c).emoji || '🎬'} ${esc(clipName(e.c))}</span>${e.c.titel ? `<span class="kp-ktitel">${esc(e.c.titel)}</span>` : ''}<span class="kp-kziel">${clipZiele(e.c)}</span><span class="kp-kstatus ${clipKurz(e.c)[1]}">${clipKurz(e.c)[0]}</span><i class="kp-dot ${clipKurz(e.c)[1]}"></i></button>`;
           const p = e.p, [st, fa] = kpStatus(p);
           return `<button type="button" class="kp-karte${p.id === OFFEN_ID ? ' offen' : ''}${istFertig(p) ? ' fertig' : ''}" style="--f:${ART_FARBE[p.typ] || '#888'}" data-aktion="kp-auf" data-id="${esc(p.id)}" title="${esc((TYP[p.typ] || '') + ' · ' + st)}">
             ${p.bild ? `<img src="${esc(p.bild)}" alt="" loading="lazy" class="${istStoryArt(p.typ, p) ? 'hoch' : ''}">` : ''}
-            <span class="kp-kzeit">${esc(p.typ === 'live' ? 'live' : uhrzeit(p.postMs))}</span><span class="kp-ktext">${esc((TYP[p.typ] || p.typ).split(' · ')[0])}</span><span class="kp-kziel">${kpZiele(p)}</span><i class="kp-dot ${fa}"></i></button>`;
+            <span class="kp-kzeit">${esc(p.typ === 'live' ? 'live' : uhrzeit(p.postMs))}</span><span class="kp-ktext">${esc((TYP[p.typ] || p.typ).split(' · ')[0])}</span><span class="kp-kziel">${kpZiele(p)}</span><span class="kp-kstatus ${kpKurz(p)[1]}">${kpKurz(p)[0]}</span><i class="kp-dot ${kpKurz(p)[1]}"></i></button>`;
         }).join('') || '<div class="kp-frei-tag"></div>'}</div>`;
     }).join('')}</div></div>`;
   }
@@ -829,7 +838,6 @@
       <div class="kp-links">
         <div class="kp-buehne${alsStory ? ' hoch' : ''}">${bild}<span class="kp-laeuft" hidden>🖌 zeichnet …</span></div>
         <div class="kp-tipp kp-mitte">${p.video ? '🎬 Video-Post' : 'Live-Vorschau · ändert sich beim Tippen'}</div>
-        ${mitThumb ? thumbFeld(p) : ''}
       </div>
       <div class="kp-rechts">
         <div class="kp-etitel"><b>${esc(TYP[p.typ] || p.typ)}</b><span class="ki-chip ${fa}">${esc(st)}</span><span class="kp-dim">geht raus: <b>${p.typ === 'live' ? 'sobald du live bist' : esc(zeit(p.postMs))}</b></span>
@@ -937,7 +945,7 @@
       ${REITER === 'clips' ? '' : `<p class="hint">${cfg.modus === 'auto' ? 'Posts gehen zur eingestellten Zeit von selbst raus – die Bilder werden gezeichnet, sobald du diesen Reiter öffnest.' : 'Jeder Post wartet, bis du ihn freigibst. Die Bilder werden gezeichnet, sobald du diesen Reiter öffnest.'}</p>`}
       <div class="ki-malt"${MALT ? '' : ' hidden'}>${esc(MALT)}</div>
       <div class="side ki-reiter">
-        ${[['posts', `🗓 Posts (${liste.length})`], ['clips', `🎬 Clips${clipsOffen ? ` (${clipsOffen})` : ''}`], ['thumb', '▶ Thumbnail'], ['zeiten', '⏰ Zeiten & Text'], ['kreativ', '🎨 Kreativ'], ['vorlagen', '🧩 Vorlagen'], ['zuteilung', '🔁 Zuteilung'], ['design', '🎨 Aussehen'], ['kanaele', '📡 YouTube · TikTok · Discord']].map(([k, t]) =>
+        ${[['posts', `🗓 Posts (${liste.length})`], ['clips', `🎬 Clips${clipsOffen ? ` (${clipsOffen})` : ''}`], ['zeiten', '⏰ Zeiten & Text'], ['kreativ', '🎨 Kreativ'], ['vorlagen', '🧩 Vorlagen'], ['zuteilung', '🔁 Zuteilung'], ['design', '🎨 Aussehen'], ['kanaele', '📡 YouTube · TikTok · Discord']].map(([k, t]) =>
           `<a class="${REITER === k ? 'active' : ''}" data-aktion="reiter" data-wert="${k}">${t}</a>`).join('')}
       </div>
       ${REITER === 'posts' ? `
@@ -1542,6 +1550,7 @@
 #instaApp .kp-karte .kp-ktitel{font-size:11px;line-height:1.25;color:#fff;opacity:.92;text-align:left;font-weight:600;word-break:break-word}
 #instaApp .kp-kzeit{font:800 13px var(--disp,inherit)}
 #instaApp .kp-ktext{font-size:12px;line-height:1.25;color:#e6e8ee}
+#instaApp .kp-kstatus{display:block;margin-top:4px;padding:2px 6px;font-size:11px;font-weight:800;line-height:1.3;border:1px solid currentColor;color:#7cb8f5;background:rgba(0,0,0,.35);text-align:left}#instaApp .kp-kstatus.gelb{color:#f5c518}#instaApp .kp-kstatus.gruen{color:#3fbf5f}#instaApp .kp-kstatus.rot{color:#ff3b4b}#instaApp .kp-kstatus.grau{color:#8b939c}
 #instaApp .kp-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#7cb8f5}
 #instaApp .kp-dot.gelb{background:#f5c518;box-shadow:0 0 8px #f5c518}#instaApp .kp-dot.gruen{background:#3fbf5f}#instaApp .kp-dot.rot{background:#ff3b4b;box-shadow:0 0 8px #ff3b4b}#instaApp .kp-dot.grau{background:#5b6672}
 #instaApp .kp-frei-tag{flex:1}
