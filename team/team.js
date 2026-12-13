@@ -33,6 +33,7 @@
     gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
     ai: I('<rect x="5" y="7" width="14" height="12" rx="2"/><path d="M12 7V4M9 12h.01M15 12h.01M9.5 16h5M2 12v3M22 12v3"/>'),
     image: I('<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>'),
+    insta: I('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>'),
     car: I('<path d="M3 15l2-5a3 3 0 0 1 2.8-2h8.4A3 3 0 0 1 19 10l2 5v3H3z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/>'),
     pin: I('<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'),
     lock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
@@ -590,7 +591,7 @@
             ${ME.panels.stint ? `<div class="td-evnav" id="td-evnav">${evNavHtml(id)}</div>` : link("abwesend", "clock", "Abwesenheiten")}
             ${training && !gast ? `<div class="td-nav-h">Training</div>${training}` : ""}
             ${gast ? "" : `<div class="td-nav-h">Team</div>${SECTIONS.map(s => link(s.id, s.icon, s.label)).join("")}${ME.panels.links ? link("links", "link", "Links") : ""}`}
-            ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<a class="td-link" href="https://admin.f2f-motorsport.com/" target="_blank" rel="noopener">${ICONS.ext}<span>F2F-Dashboard</span></a>` : ""}
+            ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<div class="td-nav-h">Kreids</div>${link("streamkalender", "calendar", "Streamkalender")}${link("instagram", "insta", "Instagram")}` : ""}
           </nav>
         </aside>
         <div class="td-main" id="td-main"></div>
@@ -606,6 +607,8 @@
       if (id === "team-zugang" || id.startsWith("team-zugang/")) return renderAdmin(id.slice(12), "zugang");
       if (id === "inhalte" || id.startsWith("inhalte/")) return renderUnter("inhalte", id.slice(8) || "news", INHALTE);
       if (id === "auswertung" || id.startsWith("auswertung/")) return renderUnter("auswertung", id.slice(11) || "aktivitaet", AUSWERTUNG);
+      if (id === "streamkalender") return renderEinbett("cal", "calendar", "Streamkalender");
+      if (id === "instagram") return renderEinbett("insta", "insta", "Instagram");
     }
     if (id === "news") return renderNews();
     if (id === "fahrer") return renderProfile();
@@ -621,6 +624,18 @@
       return window.F2FSpotting.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(9));
     if (Object.hasOwn(PANELS, id) && ME.panels[id]) return renderSoon(PANELS[id].title, id, PANELS[id].desc);
     renderHome(tools);
+  }
+
+  // NEU 13.12.2026: Streamkalender und Instagram (früher F2F-Dashboard, admin.f2f-motorsport.com) direkt hier.
+  // Das Fenster meldet sich über /api/team/admin-sso mit deinem Discord-Login an und zeigt nur den gewählten Bereich.
+  let EINBETT_HOER = null;
+  function renderEinbett(tab, icon, titel) {
+    main().innerHTML = panelHead(icon, titel, '<span class="tm-badge">Nur Admin</span>') +
+      `<div class="td-einbett"><iframe src="${API}/admin-sso" title="${esc(titel)}"></iframe></div>`;
+    const fr = main().querySelector(".td-einbett iframe");
+    if (EINBETT_HOER) window.removeEventListener("message", EINBETT_HOER);
+    EINBETT_HOER = e => { if (fr.isConnected && e.source === fr.contentWindow && e.data && e.data.k888bereit) fr.contentWindow.postMessage({ k888tab: tab }, "https://admin.f2f-motorsport.com"); };
+    window.addEventListener("message", EINBETT_HOER);
   }
 
   function panelHead(icon, title, badge = "") {
@@ -1503,7 +1518,7 @@
     const tag = (iso) => new Date(iso).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
     const heute = new Date().toISOString().slice(0, 10);
     box.innerHTML = `
-      <p class="tm-muted" style="margin-bottom:12px">Alle kommenden Termine aus deinem Rennkalender (<a class="ka-link" href="https://admin.f2f-motorsport.com/" target="_blank" rel="noopener">F2F-Dashboard</a>) und deine eigenen F2F-Einträge. Mit einem Klick legt der Bot daraus ein Discord-Event auf dem F2F-Server an.</p>
+      <p class="tm-muted" style="margin-bottom:12px">Alle kommenden Termine aus deinem Rennkalender (<a class="ka-link" href="#streamkalender">Streamkalender</a>) und deine eigenen F2F-Einträge. Mit einem Klick legt der Bot daraus ein Discord-Event auf dem F2F-Server an.</p>
       <div class="ta-list ka-list">${d.entries.length ? d.entries.map(e => `
         <div class="ka-row" data-key="${esc(e.key)}">
           <div class="ka-date"><b>${tag(e.at)}</b><small>${esc(e.time || "")} Uhr</small></div>
@@ -2305,7 +2320,7 @@
 
       <div class="tm-box">
         <h5>Renn-Erinnerungen</h5>
-        <p class="hint">Der Bot erinnert in Discord an jedes Rennen aus deinem Rennkalender (F2F-Dashboard) – 24 Stunden und 1 Stunde vorher.</p>
+        <p class="hint">Der Bot erinnert in Discord an jedes Rennen aus deinem Rennkalender (Streamkalender) – 24 Stunden und 1 Stunde vorher.</p>
         <div class="tm-row"><div class="lbl">Erinnerungen</div>
           <div style="display:flex;flex-direction:column;gap:12px">
             <label class="tm-switch"><input type="checkbox" id="rm-on" ${cfg.reminders.enabled ? "checked" : ""}><span class="s"></span>An</label>
