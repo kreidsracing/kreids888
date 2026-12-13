@@ -937,7 +937,7 @@
       ${REITER === 'clips' ? '' : `<p class="hint">${cfg.modus === 'auto' ? 'Posts gehen zur eingestellten Zeit von selbst raus – die Bilder werden gezeichnet, sobald du diesen Reiter öffnest.' : 'Jeder Post wartet, bis du ihn freigibst. Die Bilder werden gezeichnet, sobald du diesen Reiter öffnest.'}</p>`}
       <div class="ki-malt"${MALT ? '' : ' hidden'}>${esc(MALT)}</div>
       <div class="side ki-reiter">
-        ${[['posts', `🗓 Posts (${liste.length})`], ['clips', `🎬 Clips${clipsOffen ? ` (${clipsOffen})` : ''}`], ['thumb', '▶ Thumbnail'], ['zeiten', '⏰ Zeiten & Text'], ['vorlagen', '🧩 Vorlagen'], ['zuteilung', '🔁 Zuteilung'], ['design', '🎨 Aussehen'], ['kanaele', '📡 YouTube · TikTok · Discord']].map(([k, t]) =>
+        ${[['posts', `🗓 Posts (${liste.length})`], ['clips', `🎬 Clips${clipsOffen ? ` (${clipsOffen})` : ''}`], ['thumb', '▶ Thumbnail'], ['zeiten', '⏰ Zeiten & Text'], ['kreativ', '🎨 Kreativ'], ['vorlagen', '🧩 Vorlagen'], ['zuteilung', '🔁 Zuteilung'], ['design', '🎨 Aussehen'], ['kanaele', '📡 YouTube · TikTok · Discord']].map(([k, t]) =>
           `<a class="${REITER === k ? 'active' : ''}" data-aktion="reiter" data-wert="${k}">${t}</a>`).join('')}
       </div>
       ${REITER === 'posts' ? `
@@ -952,12 +952,14 @@
       ${REITER === 'design' ? `<div class="ki-grid">${designPanel(STAND.design)}</div>` : ''}
       ${REITER === 'kanaele' ? `<div class="ki-grid">${youtubePanel()}${tiktokPanel()}${discordPanel()}</div>` : ''}
       ${REITER === 'vorlagen' ? '<div class="ki-vorlagenbox"></div>' : ''}
+      ${REITER === 'kreativ' ? '<div class="ki-kreativbox"></div>' : ''}
       ${REITER === 'zuteilung' ? '<div class="ki-zuteilungbox"></div>' : ''}
       ${REITER === 'clips' ? '<div class="ki-ytquerbox"></div><div class="ki-clipsbox"></div>' : ''}`;
     if (REITER === 'clips' && window.K888YtQuer) window.K888YtQuer.start(BOX.querySelector('.ki-ytquerbox'), CLIP_UMG);   // ▶ YouTube-Videos quer (Toolbox-Ordner „youtube“)
     if (REITER === 'clips' && window.K888Clips) window.K888Clips.start(BOX.querySelector('.ki-clipsbox'), CLIP_UMG);
     if (REITER === 'kanaele') { streamsLaden(); ytListeLaden(); const b = BOX.querySelector('.ki-ytbeschr'); if (b) b.innerHTML = ytBeschrHtml(); }
     if (REITER === 'vorlagen' && window.K888Vorlagen) window.K888Vorlagen.editor(BOX.querySelector('.ki-vorlagenbox'), VORLAGEN_UMG);
+    if (REITER === 'kreativ' && window.K888Vorlagen) window.K888Vorlagen.editor(BOX.querySelector('.ki-kreativbox'), KREATIV_UMG);   // 🎨 eigene Posts (NEU 13.12.2026)
     if (REITER === 'zuteilung' && window.K888Vorlagen) window.K888Vorlagen.zuteilung(BOX.querySelector('.ki-zuteilungbox'), VORLAGEN_UMG);
     if (REITER === 'design') designVorschau();
     if (REITER === 'thumb' && window.K888Thumb) window.K888Thumb.editor(BOX.querySelector('.ki-thumbbox'), THUMB_UMG, THUMB_RK);
@@ -1020,6 +1022,14 @@
       return d;
     }
   };
+  // 🔤 Eigene Schrift hochladen (NEU 13.12.2026) – für Kreativ und Vorlagen
+  VORLAGEN_UMG.schriftHoch = async datei => {
+    if (datei.size > 1.5e6) throw new Error('Schrift zu groß (höchstens 1,5 MB).');
+    const name = String(datei.name || 'Schrift').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 40);
+    const d = await bildSenden('/api/schrift?name=' + encodeURIComponent(name), new Blob([await datei.arrayBuffer()], { type: 'application/octet-stream' }));
+    (STAND.schriften = STAND.schriften || []).push({ id: d.id, name, url: d.url, zeit: Date.now() });
+    return d;
+  };
   VORLAGEN_UMG.videoHoch = async (datei, ton, fortschritt) => {
     if (datei.size > 60e6) throw new Error('Video zu groß (höchstens 60 MB) – bitte kürzer schneiden.');
     const url = URL.createObjectURL(datei);
@@ -1036,6 +1046,8 @@
     (STAND.videos = STAND.videos || []).unshift({ id: d.id, name, ton, dauer, url: f.url, zeit: Date.now() });
     return d;
   };
+  // Umgebung für den Reiter „🎨 Kreativ“ (derselbe Editor, eigene Posts statt Vorlagen)
+  const KREATIV_UMG = { ...VORLAGEN_UMG, art: 'kreativ', senden: bildSenden };
   // Eigene Bilder: WebP (bleibt durchsichtig), höchstens 1600 px
   async function zuWebp(datei) {
     const url = URL.createObjectURL(datei);

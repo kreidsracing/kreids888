@@ -6,6 +6,8 @@
 // • Animationen (Ampel, Alarm, Strecke, Flagge, Countdown …) und Video-Hintergrund → Post wird ein Video (MP4, höchstens 15 s)
 // • Klicken = auswählen · Ziehen = verschieben · Mausrad = Größe
 // • Gespeichert im Worker kreids-insta (vorlage:<id>), eigene Bilder in der Ablage (ablage:<id>)
+// • NEU 13.12.2026: derselbe Editor auch für den Reiter „🎨 Kreativ“ (umg.art = 'kreativ'): eigene Posts mit bis zu 10 Seiten,
+//   gespeichert als kreativ:<id>, dazu eigene Schriften (schrift:<id>), die auch in den Vorlagen gehen
 // ═══════════════════════════════════════════════════════════
 (function () {
   'use strict';
@@ -37,13 +39,22 @@
     racing: ['Racing Sans One', 'racing-sans-one', [400]],
     blackops: ['Black Ops One', 'black-ops-one', [400]]
   };
+  // Eigene Schriften (NEU 13.12.2026): Schlüssel e_<id> → [Familie, Link, [400], Anzeigename]
+  let SCHRIFT_STAND = '';
+  function schriftenSetzen(liste) {
+    const l = Array.isArray(liste) ? liste : [], k = JSON.stringify(l.map(f => f.id));
+    if (k === SCHRIFT_STAND) return;
+    SCHRIFT_STAND = k;
+    for (const x of Object.keys(SCHRIFTEN)) if (x.startsWith('e_')) delete SCHRIFTEN[x];
+    for (const f of l) SCHRIFTEN['e_' + f.id] = ['K888E' + f.id, f.url, [400], f.name];
+  }
   const schriftVon = k => SCHRIFTEN[k] || SCHRIFTEN.saira;
   const gewichtVon = (k, w) => schriftVon(k)[2].reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a));
   const FONT = new Map();
   function schriftLaden(k, w) {
     const [name, datei] = schriftVon(k), g = gewichtVon(k, w), key = k + g;
     if (!FONT.has(key)) {
-      const f = new FontFace('K888V ' + name, `url(${site()}fonts/${datei}-latin-${g}-normal.woff2)`, { weight: String(g) });
+      const f = new FontFace('K888V ' + name, /^https?:/.test(datei) ? `url(${datei})` : `url(${site()}fonts/${datei}-latin-${g}-normal.woff2)`, { weight: String(g) });
       document.fonts.add(f);
       FONT.set(key, f.load().catch(() => { FONT.delete(key); }));
     }
@@ -664,6 +675,7 @@
 
   // v: Vorlage · p: Post (aus dem Stand) · design: Stand-Design · umg: { stand() } · opt: { auswahl, zeit (Sekunden, null = Standbild), video, editor }
   async function zeichnen(canvas, v, p, design, umg, opt = {}) {
+    if (umg && umg.stand) schriftenSetzen(umg.stand().schriften);
     const H = HOEHE[v.format] || 1350;
     const els = (v.elemente || []).filter(e => e.an !== false);
     const schild = finaleFehlt(v, els, p);
@@ -961,9 +973,14 @@
 
   // ─── Editor ───
   // umg: { stand(), igApi(), meldung(), gespeichert(), ablageHoch(file), cfgSpeichern(vorlagen) }
+  // Je Reiter ein eigener Zustand: 'vorlage' (🧩 Vorlagen) und 'kreativ' (🎨 Kreativ)
+  const ED = {};
   let E = null;
   function editor(box, umg) {
-    if (!E) E = { box: null, umg, v: null, id: '', sel: '', dirty: false, ziehen: null, info: {}, postId: '' };
+    const art = umg.art === 'kreativ' ? 'kreativ' : 'vorlage';
+    if (!ED[art]) ED[art] = { art, box: null, umg, v: null, id: '', sel: '', dirty: false, ziehen: null, info: {}, postId: '', seite: 0, neuFormat: art === 'kreativ' ? 'feed' : '' };
+    E = ED[art];
+    schriftenSetzen(umg.stand().schriften);
     if (E.box !== box) {   // Reiter neu gezeichnet: offene Vorlage bleibt erhalten
       E.box = box;
       box.addEventListener('click', klick);
@@ -971,14 +988,119 @@
       box.addEventListener('change', eingabe);
     }
     E.umg = umg;
-    const liste = umg.stand().vorlagen || [];
-    if (E.id && !E.dirty) { const v = liste.find(x => x.id === E.id); E.v = v ? kopie(v) : null; if (!v) E.id = ''; }
+    if (E.id && !E.dirty) { const v = vorlagen().find(x => x.id === E.id); E.v = v ? kopie(v) : null; if (!v) E.id = ''; else if (istK()) seiteLaden(E.seite); }
     aufbauen();
   }
-  const vorlagen = () => E.umg.stand().vorlagen || [];
+  const istK = () => !!E && E.art === 'kreativ';
+  const vorlagen = () => (istK() ? E.umg.stand().kreativ : E.umg.stand().vorlagen) || [];
+  // ─── 🎨 Kreativ: ein Post mit bis zu 10 Seiten (Beitrag 4:5: 1 Seite = Bild, ab 2 = Karussell · Story 9:16: 1 Seite) ───
+  // E.v.hg und E.v.elemente zeigen immer auf die offene Seite (E.seite), so arbeitet der ganze Editor unverändert.
+  const K_MAX = 10;
+  const K_POST = () => ({ id: 'kreativ', typ: 'kreativ', track: '', serie: '', titel: '', startMs: Date.now(), liveMs: Date.now(), tage: 0 });
+  function seiteSichern() { if (E.v && E.v.seiten) E.v.seiten[E.seite] = { hg: E.v.hg, elemente: E.v.elemente }; }
+  function seiteLaden(i) { const l = E.v.seiten; E.seite = klemm(i, 0, l.length - 1); E.v.hg = l[E.seite].hg; E.v.elemente = l[E.seite].elemente; E.sel = ''; }
+  const seiteVon = (x, i) => ({ name: x.name, format: x.format, dauer: x.dauer, hg: x.seiten[i].hg, elemente: x.seiten[i].elemente });
+  const ohneAlias = v => { const x = kopie(v); delete x.hg; delete x.elemente; return x; };
+  const neueIds = l => { for (const sx of l) for (const e of sx.elemente || []) e.id = neueId(); return l; };
+  function zuEntwurf(n) {
+    return { name: !n.name || n.name === 'Neue Vorlage' ? 'Neuer Post' : n.name, format: n.format, dauer: n.dauer || 8, seiten: [{ hg: n.hg, elemente: n.elemente }], text: '', tiktok: false, postMs: 0, clip: '' };
+  }
+  const zeitFeld = ms => { if (!ms) return ''; const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+  const zeitText = ms => new Date(ms).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const kClip = () => (E.v && E.v.clip ? (E.umg.stand().clips || []).find(c => c.id === E.v.clip) || null : null);
+  function kArt(v) {
+    const n = (v.seiten || []).length, vid = n === 1 && istVideo(seiteVon(v, 0), K_POST(), E.umg);
+    if (v.format === 'story') return vid ? 'Story-Video' : 'Story-Bild';
+    return vid ? 'Reel (Video)' : n > 1 ? `Karussell (${n} Seiten)` : 'Bild-Beitrag';
+  }
+  function seitenPanel(v) {
+    const n = v.seiten.length, story = v.format === 'story';
+    return `<div class="ki-panel"><h3>🎨 ${story ? 'Story 9:16' : 'Beitrag 4:5'} · ${esc(kArt(v))}</h3>
+      <div class="kv-seiten">${v.seiten.map((_, i) => `<button type="button" class="${i === E.seite ? 'an' : ''}" data-v="kseite" data-wert="${i}">Seite ${i + 1}</button>`).join('')}</div>
+      <div class="ki-knoepfe">${story ? '' : `<button class="btn btn-ghost ki-k" data-v="kplus" ${n >= K_MAX ? 'disabled' : ''}><span>＋ Leere Seite</span></button><button class="btn btn-ghost ki-k" data-v="kdoppel" ${n >= K_MAX ? 'disabled' : ''}><span>⧉ Seite doppeln</span></button>`}
+        ${n > 1 ? `<button class="btn btn-ghost ki-k" data-v="klinks" ${E.seite === 0 ? 'disabled' : ''}><span>◀</span></button><button class="btn btn-ghost ki-k" data-v="krechts" ${E.seite >= n - 1 ? 'disabled' : ''}><span>▶</span></button><button class="btn btn-ghost ki-k" data-v="kseiteweg"><span>✕ Seite ${E.seite + 1} löschen</span></button>` : ''}</div>
+      ${regler('v.dauer', `Video-Länge: ${klemm(v.dauer || 8, 2, MAX_SEK)} Sek. (nur mit Animation oder Video)`, v.dauer || 8, 2, MAX_SEK, 1)}
+      <div class="ki-dim">${story ? 'Eine Story hat eine Seite.' : 'Eine Seite = Bild-Beitrag, ab zwei Seiten = Karussell (höchstens 10).'} Animation oder Video geht nur mit einer Seite, dann wird es ein ${story ? 'Story-Video' : 'Reel'}.</div></div>`;
+  }
+  function postenPanel(v) {
+    const c = kClip(), tk = E.umg.stand().tiktok || {};
+    const raus = c && c.gepostet;
+    const st = !c ? (v.clip ? '<div class="ki-hinweis">Der geplante Post ist nicht mehr im Plan (gelöscht oder schon aufgeräumt).</div>' : '')
+      : raus ? `<div class="ki-konto gruen">✓ Gepostet ${esc(zeitText(c.gepostet.zeit))}${c.gepostet.link ? ` · <a class="ki-link" href="${esc(c.gepostet.link)}" target="_blank" rel="noopener">ansehen</a>` : ''}</div>`
+        : `<div class="ki-konto ${c.fehler ? 'rot' : 'gruen'}">● Geplant: ${esc(zeitText(c.postMs))}${c.tiktok ? ' · auch TikTok-Entwurf' : ''}</div>${c.fehler ? `<div class="ki-hinweis rot">⚠ ${esc(c.fehler)}</div>` : ''}`;
+    return `<div class="ki-panel kv-posten"><h3>📤 Posten</h3>
+      ${v.format === 'story' ? '<div class="ki-dim">Story: Instagram zeigt keinen Text darunter.</div>' : `<div class="ki-fg"><label>Text unter dem Post</label><textarea rows="5" data-f="v.text" maxlength="2200" placeholder="Dein Text, Hashtags …">${esc(v.text || '')}</textarea></div>
+      <div class="ki-dim">#simracing #iracing #gt3 #crash kommen wie bei allen Posts von selbst in die erste Zeile.</div>`}
+      <div class="ki-reihe"><div class="ki-fg"><label>Wann</label><input type="datetime-local" data-f="v.postZeit" value="${esc(zeitFeld(v.postMs))}"></div>
+        ${tk.verbunden ? `<label class="chk"><input type="checkbox" data-f="v.tiktok" ${v.tiktok ? 'checked' : ''}> Auch als TikTok-Entwurf</label>` : ''}</div>
+      <div class="ki-dim">Leer = nächster freier Platz (ein Post pro Tag zur Clip-Uhrzeit).</div>
+      ${st}
+      <div class="ki-knoepfe">
+        ${raus ? '' : `<button class="btn btn-red ki-k" data-v="kplanen"><span>📅 ${c ? 'Neu einplanen (ersetzt den Plan)' : 'Einplanen'}</span></button>`}
+        ${c && !raus ? '<button class="btn btn-ghost ki-k" data-v="kjetzt"><span>🚀 Jetzt posten</span></button><button class="btn btn-ghost ki-k" data-v="kraus"><span>✕ Aus dem Plan</span></button>' : ''}
+        <button class="btn btn-ghost ki-k" data-v="kladen"><span>📥 Bilder laden</span></button>
+      </div>
+      ${c && !raus && E.dirty ? '<div class="ki-hinweis gelb">Geändert, seit er eingeplant ist: „Neu einplanen“, damit die Änderung mit rausgeht.</div>' : ''}</div>`;
+  }
+  // Alle Seiten fertig zeichnen (JPEG) bzw. bei einer Seite mit Animation/Video das Video
+  async function kMedien(v, fortschritt) {
+    const p = K_POST(), d = E.umg.stand().design, n = v.seiten.length;
+    if (n === 1 && istVideo(seiteVon(v, 0), p, E.umg)) return { video: await videoFuer(kopie(seiteVon(v, 0)), p, d, E.umg, fortschritt) };
+    const bilder = [];
+    for (let i = 0; i < n; i++) { if (fortschritt) fortschritt(i / n); bilder.push(await bildFuer(kopie(seiteVon(v, i)), p, d, E.umg)); }
+    return { bilder };
+  }
+  async function kPlanen() {
+    seiteSichern();
+    const v = E.v, um = E.umg, tk = um.stand().tiktok || {};
+    if (v.format === 'story' && v.seiten.length > 1) throw new Error('Eine Story hat nur eine Seite.');
+    if (v.postMs && v.postMs < Date.now() - 60000) throw new Error('Die Zeit ist schon vorbei – bitte eine spätere wählen oder das Feld leeren.');
+    const alt = kClip();
+    if (alt && alt.gepostet) throw new Error('Dieser Post ist schon draußen.');
+    um.meldung('🖌 Wird gezeichnet …');
+    const m = await kMedien(v, x => um.meldung(`🖌 Wird gezeichnet … ${Math.round(x * 100)} %`));
+    if (!E.id) await kSpeichern();   // der Post braucht eine Entwurf-Nummer
+    const r = await um.igApi('POST', '/api/clip/neu', { vorlage: 'kreativ', kreativ: E.id, story: v.format === 'story', kar: !m.video, titel: String(v.name || 'Post').slice(0, 80), text: v.format === 'story' ? '' : v.text || '',
+      postMs: v.postMs || undefined, insta: true, tiktok: !!(v.tiktok && tk.verbunden), youtube: false, test: false, quelle: 'kreativ:' + E.id });
+    try {
+      const ver = Date.now();
+      if (m.video) {
+        const TEIL = 1900000, teile = Math.ceil(m.video.size / TEIL);
+        if (teile > 39) throw new Error('Video ist zu groß – bitte kürzer machen.');
+        for (let i = 0; i < teile; i++) { await um.senden(`/api/clip/${r.id}/videoteil/${i}?v=${ver}`, m.video.slice(i * TEIL, (i + 1) * TEIL, 'application/octet-stream')); um.meldung(`⬆ Hochladen … ${Math.round((i + 1) / teile * 100)} %`); }
+        await um.igApi('POST', `/api/clip/${r.id}/videofertig?v=${ver}`, { teile, groesse: m.video.size });
+      } else {
+        for (let i = 0; i < m.bilder.length; i++) { await um.senden(`/api/clip/${r.id}/kbild/${i}?v=${ver}`, m.bilder[i]); um.meldung(`⬆ Bilder hochladen … ${i + 1} von ${m.bilder.length}`); }
+        await um.igApi('POST', `/api/clip/${r.id}/kfertig?v=${ver}`, { n: m.bilder.length });
+      }
+      try {   // kleines Vorschaubild für die Listen
+        const c0 = document.createElement('canvas'); await zeichnen(c0, kopie(seiteVon(v, 0)), K_POST(), um.stand().design, um);
+        const k = document.createElement('canvas'); k.width = 432; k.height = Math.round(432 * HOEHE[v.format] / B); k.getContext('2d').drawImage(c0, 0, 0, k.width, k.height);
+        const vb = await new Promise(ok => k.toBlob(ok, 'image/jpeg', 0.85)); if (vb) await um.senden(`/api/clip/${r.id}/bild`, vb);
+      } catch (e) { /* Vorschaubild ist nur schön */ }
+    } catch (e) { try { await um.igApi('POST', `/api/clip/${r.id}/weg`, {}); } catch (x) { /* egal */ } throw e; }
+    if (alt && !alt.gepostet) { try { await um.igApi('POST', `/api/clip/${alt.id}/weg`, {}); } catch (e) { /* war schon weg */ } }
+    v.clip = r.id;
+    await kSpeichern();
+    um.meldung(`📅 Eingeplant: ${zeitText(r.postMs)}`);
+    await um.gespeichert();
+  }
+  async function kSpeichern() {
+    seiteSichern();
+    const d = await E.umg.igApi('POST', '/api/kreativ', { entwurf: { ...ohneAlias(E.v), id: E.id || undefined } });
+    E.id = d.id; E.v.id = d.id; E.v.v = d.v; E.dirty = false;
+    const st = E.umg.stand(), l = st.kreativ || (st.kreativ = []), i = l.findIndex(x => x.id === d.id), neu = ohneAlias(E.v);
+    if (i >= 0) l[i] = neu; else l.unshift(neu);
+  }
+  function schriftPanel() {
+    const l = E.umg.stand().schriften || [];
+    return `<div class="kv-schriften">${l.map(f => `<div class="kv-ab"><span style="font-family:'K888V K888E${esc(f.id)}';font-size:20px">${esc(f.name)}</span><button type="button" data-v="schriftweg" data-id="${esc(f.id)}" title="Löschen">✕</button></div>`).join('') || '<div class="ki-dim">Noch keine eigenen Schriften.</div>'}</div>
+      <label class="btn btn-ghost ki-k ki-datei"><span>📤 Schrift vom PC hochladen</span><input type="file" accept=".ttf,.otf,.woff,.woff2" data-v="schrifthoch"></label>
+      <div class="ki-dim">TTF, OTF, WOFF oder WOFF2 bis 1,5 MB. Danach bei jedem Text unter „Schrift“ wählbar (auch in den Vorlagen).</div>`;
+  }
   const elAkt = () => (E.v ? E.v.elemente.find(e => e.id === E.sel) || null : null);
   // Post für die Vorschau: passend zur Art der Vorlage
-  function vorschauPost() { return postFuer(E.v, E.umg, E.postId); }
+  function vorschauPost() { return istK() ? K_POST() : postFuer(E.v, E.umg, E.postId); }
   function postFuer(v, umg, postId, typWunsch) {
     const posts = umg.stand().posts || [], arten = typWunsch ? [typWunsch] : (v && v.fuer && v.fuer.length ? v.fuer : FUER[v ? v.format : 'feed'].map(x => x[0]));
     const passt = posts.filter(p => arten.includes(p.typ));
@@ -993,6 +1115,12 @@
   }
   function listePanel() {
     const l = vorlagen();
+    if (istK()) return `<div class="ki-panel"><h3>🎨 Deine Kreativ-Posts (${l.length})</h3><div class="ki-dim" style="margin-bottom:10px">Eigene Posts frei gestalten: Texte, Bilder, Logos, Schriften. Danach unten bei „📤 Posten“ einplanen.</div>
+      <div class="kv-liste">${l.map(v => { const c = v.clip ? (E.umg.stand().clips || []).find(x => x.id === v.clip) : null; return `<button type="button" class="kv-karte${v.id === E.id ? ' an' : ''}" data-v="oeffnen" data-id="${esc(v.id)}">
+        <canvas data-mini="${esc(v.id)}" width="108" height="${v.format === 'story' ? 192 : 135}"></canvas>
+        <span>${esc(v.name)}</span><small>${v.format === 'story' ? 'Story' : (v.seiten || []).length > 1 ? 'Karussell · ' + v.seiten.length : 'Beitrag'}${c ? (c.gepostet ? ' · ✓ gepostet' : ' · 📅 ' + esc(zeitText(c.postMs))) : ''}</small></button>`; }).join('') || '<p class="hint">Noch kein Kreativ-Post – unten „＋ Neuer Post“.</p>'}</div>
+      <div class="ki-knoepfe" style="margin-top:12px"><button class="btn btn-red ki-k" data-v="neuauf"><span>${E.neuOffen ? '✕ Auswahl schließen' : '＋ Neuer Post'}</span></button></div>
+      ${E.neuOffen ? neuGalerie() : ''}</div>`;
     return `<div class="ki-panel"><h3>🧩 Deine Vorlagen (${l.length})</h3><div class="ki-dim" style="margin-bottom:10px">Hier nur bauen. Wo sie drankommen, stellst du im Reiter „🔁 Zuteilung“ ein.</div>
       <div class="kv-liste">${l.map(v => `<button type="button" class="kv-karte${v.id === E.id ? ' an' : ''}${v.an === false ? ' aus' : ''}" data-v="oeffnen" data-id="${esc(v.id)}">
         <canvas data-mini="${esc(v.id)}" width="108" height="${v.format === 'story' ? 192 : 135}"></canvas>
@@ -1003,7 +1131,9 @@
   // Alle Startpunkte als Bilder: leer, meine Vorschläge, alle Social-Designs
   function starter(key) {
     const fmt = E.neuFormat || 'story';
+    if (key === 'leer' && istK()) return { name: 'Neuer Post', format: fmt, fuer: [], hg: HG({ quelle: 'farbe', dunkel: 0, verlauf: 'kein' }), elemente: [mit('text', { inhalt: 'DEIN TEXT', x: 80, y: fmt === 'story' ? 700 : 600, groesse: 140, schrift: 'anton', gewicht: 400 })] };
     if (key === 'leer') return { name: 'Neue Vorlage', format: fmt, fuer: [], hg: HG({}), elemente: [mit('text', { inhalt: '{strecke}', x: 80, y: fmt === 'story' ? 700 : 760, groesse: 140, schrift: 'anton', gewicht: 400 })] };
+    if (key.startsWith('m:')) { const x = (E.umg.stand().vorlagen || []).find(y => y.id === key.slice(2)); const n = kopie(x || { name: 'Vorlage', format: fmt, hg: HG({}), elemente: [] }); delete n.id; n.elemente.forEach(e => { e.id = neueId(); }); return n; }
     if (key.startsWith('v')) { const n = kopie(VORSCHLAEGE[+key.slice(1)]); delete n.gruppe; n.elemente.forEach(e => { e.id = neueId(); }); return n; }
     const ov = (window.K888_OVERLAYS || []).find(o => o.id === key.slice(2)) || {};
     return { name: ov.name || 'Social-Design', format: fmt, fuer: [], dauer: ov.anim ? 6 : 8, hg: HG({ quelle: 'social', design: ov.id, designBild: 'rennen', texte: { ...SOZ_TEXT_STD }, designDunkel: 0.6, dunkel: 0, verlauf: 'kein' }), elemente: [] };
@@ -1016,8 +1146,9 @@
     const vs = gr => VORSCHLAEGE.map((v, i) => [v, i]).filter(([v]) => v.format === fmt && (v.gruppe || 'Klassisch') === gr).map(([v, i]) => kachel('v' + i, v.name, gr === 'Animiert' || gr === 'Mit Video' ? '🎬 Video' : '')).join('');
     return `<div class="kv-galerie">
       <div class="ki-modus" role="group"><button type="button" class="${fmt === 'story' ? 'an' : ''}" data-v="neuformat" data-wert="story">Story 9:16</button><button type="button" class="${fmt === 'feed' ? 'an' : ''}" data-v="neuformat" data-wert="feed">Beitrag 4:5</button></div>
-      <div class="ki-dim">${fmt === 'story' ? 'Für Raceday-Story und Wochenplan' : 'Für Ankündigung und Ergebnis'} · Bild anklicken = Vorlage anlegen</div>
+      <div class="ki-dim">${istK() ? (fmt === 'story' ? 'Story 9:16' : 'Beitrag 4:5 (eine oder mehrere Seiten)') + ' · Bild anklicken = Post anlegen' : (fmt === 'story' ? 'Für Raceday-Story und Wochenplan' : 'Für Ankündigung und Ergebnis') + ' · Bild anklicken = Vorlage anlegen'}</div>
       ${gruppe('Leer', kachel('leer', 'Leer anfangen'))}
+      ${istK() ? gruppe('Deine Vorlagen', (E.umg.stand().vorlagen || []).filter(x => x.format === fmt).map(x => kachel('m:' + x.id, x.name, '')).join('')) : ''}
       ${gruppe('Klassisch', vs('Klassisch'))}${gruppe('Ausgefallen', vs('Ausgefallen'))}${gruppe('Animiert', vs('Animiert'))}${gruppe('Mit Video', vs('Mit Video'))}
       ${gruppe('Social-Designs (wie im Social-Bild)', ovs.map(o => kachel('s:' + o.id, o.name, o.anim ? '🎬 Video' : '')).join('') || '<span class="ki-dim">Lädt …</span>')}
     </div>`;
@@ -1036,25 +1167,26 @@
       ${v ? `<div class="kv-haupt">
         <div class="kv-links">
           <div class="ki-reihe">
-            <div class="ki-fg" style="flex:1 1 240px"><label>Name</label><input type="text" data-f="v.name" maxlength="40" value="${esc(v.name)}"></div>
-            <div class="ki-fg" style="flex:1 1 240px"><label>Vorschau mit</label><select data-v="post">${(() => { const p = vorschauPost(); const arten = v.fuer && v.fuer.length ? v.fuer : FUER[v.format].map(x => x[0]); return (E.umg.stand().posts || []).filter(x => arten.includes(x.typ)).map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc([x.datum, x.track || x.titel || 'Wochenplan', (ARTEN.find(a => a[0] === x.typ) || [])[1]].filter(Boolean).join(' · '))}</option>`).join('') || '<option>Beispiel-Daten</option>'; })()}</select></div>
+            <div class="ki-fg" style="flex:1 1 240px"><label>Name</label><input type="text" data-f="v.name" maxlength="${istK() ? 60 : 40}" value="${esc(v.name)}"></div>
+            ${istK() ? '' : `<div class="ki-fg" style="flex:1 1 240px"><label>Vorschau mit</label><select data-v="post">${(() => { const p = vorschauPost(); const arten = v.fuer && v.fuer.length ? v.fuer : FUER[v.format].map(x => x[0]); return (E.umg.stand().posts || []).filter(x => arten.includes(x.typ)).map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc([x.datum, x.track || x.titel || 'Wochenplan', (ARTEN.find(a => a[0] === x.typ) || [])[1]].filter(Boolean).join(' · '))}</option>`).join('') || '<option>Beispiel-Daten</option>'; })()}</select></div>`}
           </div>
           <canvas class="kv-cv ${v.format}" width="${B}" height="${HOEHE[v.format]}"></canvas>
           <div class="ki-dim">Klicken = auswählen · Ziehen = verschieben · Mausrad = Größe · freie Fläche ziehen = Hintergrund verschieben</div>
           <div class="ki-knoepfe">
-            <button class="btn btn-red ki-k" data-v="speichern"><span>💾 Speichern</span></button>
+            <button class="btn btn-red ki-k" data-v="speichern"><span>💾 ${istK() ? 'Entwurf speichern' : 'Speichern'}</span></button>
             ${istVideo(v, vorschauPost(), E.umg) ? `<button class="btn btn-ghost ki-k" data-v="spielen"><span>${E.spielt ? '⏸ Stopp' : '▶ Abspielen'}</span></button>` : ''}
             <button class="btn btn-ghost ki-k" data-v="kopie"><span>⧉ Kopie</span></button>
             <button class="btn btn-ghost ki-k" data-v="verwerfen"><span>↺ Verwerfen</span></button>
             <button class="btn btn-ghost ki-k" data-v="loeschen"><span>🗑 Löschen</span></button>
             <span class="kt-dirty">${E.dirty ? '● Noch nicht gespeichert' : ''}</span>
           </div>
+          ${istK() ? postenPanel(v) : ''}
         </div>
         <div class="kv-rechts">
-          <div class="ki-panel"><h3>Vorlage · ${v.format === 'story' ? 'Story 9:16' : 'Beitrag 4:5'}</h3>
+          ${istK() ? seitenPanel(v) : `<div class="ki-panel"><h3>Vorlage · ${v.format === 'story' ? 'Story 9:16' : 'Beitrag 4:5'}</h3>
             ${regler('v.dauer', `Video-Länge: ${klemm(v.dauer || 8, 2, MAX_SEK)} Sek. (nur mit Animation oder Video)`, v.dauer || 8, 2, MAX_SEK, 1)}
             <div class="ki-dim">${istVideo(v, vorschauPost(), E.umg) ? '🎬 Diese Vorlage geht als <b>Video</b> raus (Story-Video bzw. Reel, TikTok-Video).' : '🖼 Diese Vorlage geht als Bild raus.'}</div>
-          </div>
+          </div>`}
           <div class="ki-panel"><h3>Ebenen</h3>
             <div class="kt-ebenen">${[...v.elemente].reverse().map(e => `<div class="kt-ebene${e.id === E.sel ? ' an' : ''}" data-v="waehle" data-id="${esc(e.id)}">
               <input type="checkbox" data-sichtbar="${esc(e.id)}" ${e.an !== false ? 'checked' : ''} title="ein/aus"><span>${esc(ebenenName(e))}</span>
@@ -1065,10 +1197,11 @@
           </div>
           <div class="ki-panel"><h3>${esc(elAkt() ? ebenenName(elAkt()) : 'Eigenschaften')}</h3>${eigenschaften(elAkt())}</div>
           <div class="ki-panel"><h3>Hintergrund</h3>${hgPanel(v.hg)}</div>
-          <div class="ki-panel"><h3>🖼 Eigene Bilder</h3>${ablagePanel()}</div>
+          <div class="ki-panel"><h3>🖼 Eigene Bilder${istK() ? ' und Logos' : ''}</h3>${ablagePanel()}</div>
+          <div class="ki-panel"><h3>🔤 Eigene Schriften</h3>${schriftPanel()}</div>
           <div class="ki-panel"><h3>🎬 Eigene Videos</h3>${videoPanel()}</div>
         </div>
-      </div>` : '<p class="hint">Vorlage oben anklicken oder neu anlegen.</p>'}
+      </div>` : `<p class="hint">${istK() ? 'Post oben anklicken oder „＋ Neuer Post“.' : 'Vorlage oben anklicken oder neu anlegen.'}</p>`}
     </div>`;
     const cv = E.box.querySelector('.kv-cv');
     if (cv) {
@@ -1099,13 +1232,13 @@
     const fa = (f, name) => `<div class="ki-fg"><label>${esc(name)}</label><input type="color" data-f="${f}" value="${esc(el[f] || '#ffffff')}"></div>`;
     const ch = (f, name) => `<label class="chk"><input type="checkbox" data-f="${f}" ${el[f] ? 'checked' : ''}> ${esc(name)}</label>`;
     const sel = (f, name, liste) => `<div class="ki-fg"><label>${esc(name)}</label><select data-f="${f}">${liste.map(([w, n]) => `<option value="${esc(w)}" ${String(el[f]) === String(w) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
-    const schriftWahl = (f) => `<div class="ki-fg"><label>Schrift</label><select data-f="${f}">${Object.entries(SCHRIFTEN).map(([k, s]) => `<option value="${k}" ${el[f] === k ? 'selected' : ''} style="font-family:'K888V ${esc(s[0])}'">${esc(s[0])}</option>`).join('')}</select></div>`;
+    const schriftWahl = (f) => `<div class="ki-fg"><label>Schrift</label><select data-f="${f}">${Object.entries(SCHRIFTEN).map(([k, s]) => `<option value="${k}" ${el[f] === k ? 'selected' : ''} style="font-family:'K888V ${esc(s[0])}'">${esc(s[3] || s[0])}${s[3] ? ' (eigene)' : ''}</option>`).join('')}</select></div>`;
     const bewegung = `<div class="kv-anim"><div class="ki-reihe">${sel('anim', '🎬 Bewegung', [['kein', 'Keine'], ['einblenden', 'Einblenden'], ['links', 'Von links rein'], ['rechts', 'Von rechts rein'], ['unten', 'Von unten rein'], ['oben', 'Von oben rein'], ['aufpoppen', 'Aufpoppen'], ['zoom', 'Reinzoomen'], ['puls', 'Pulsieren'], ['blinken', 'Blinken'], ['wackeln', 'Wackeln'], ['glitch', 'Glitch']])}</div>
       ${el.anim && el.anim !== 'kein' ? regler('animStart', `Start nach ${(el.animStart || 0).toFixed(1)} Sek.`, el.animStart || 0, 0, 12, 0.1) + (['puls', 'blinken', 'wackeln', 'glitch'].includes(el.anim) ? '' : regler('animDauer', `Dauer ${(el.animDauer || 0.6).toFixed(1)} Sek.`, el.animDauer || 0.6, 0.1, 3, 0.1)) : ''}</div>`;
     const loeschen = `${bewegung}<div class="ki-knoepfe"><button class="btn btn-ghost ki-k" data-v="dup"><span>⧉ Doppeln</span></button><button class="btn btn-ghost ki-k" data-v="weg"><span>✕ Ebene löschen</span></button></div>`;
     if (el.typ === 'text') return `
       <div class="ki-fg"><label>Text</label><input type="text" data-f="inhalt" value="${esc(el.inhalt)}"></div>
-      <div class="kv-plh">${PLATZHALTER.split(' ').map(x => `<button type="button" data-v="plh" data-wert="${x}">${x}</button>`).join('')}</div>
+      ${istK() ? '' : `<div class="kv-plh">${PLATZHALTER.split(' ').map(x => `<button type="button" data-v="plh" data-wert="${x}">${x}</button>`).join('')}</div>`}
       <div class="ki-reihe">${schriftWahl('schrift')}${sel('gewicht', 'Dicke', schriftVon(el.schrift)[2].map(w => [w, { 400: 'Normal', 500: 'Mittel', 600: 'Halbfett', 700: 'Fett', 800: 'Extrafett', 900: 'Black' }[w] || w]))}</div>
       ${regler('groesse', 'Größe', el.groesse, 14, 480, 1)}
       ${regler('maxB', 'Max. Breite', el.maxB, 120, 1080, 10)}
@@ -1234,9 +1367,11 @@
   }
   async function minis() {
     for (const c of E.box.querySelectorAll('canvas[data-mini]')) {
-      const v = vorlagen().find(x => x.id === c.dataset.mini); if (!v) continue;
+      const v0 = vorlagen().find(x => x.id === c.dataset.mini); if (!v0) continue;
+      const v = istK() ? seiteVon(v0, 0) : v0;
       const gross = document.createElement('canvas');
       try {
+        if (istK()) { await zeichnen(gross, kopie(v), K_POST(), E.umg.stand().design, E.umg); c.getContext('2d').drawImage(gross, 0, 0, c.width, c.height); continue; }
         await zeichnen(gross, kopie(v), (() => { const alt = E.v; E.v = v; const p = vorschauPost(); E.v = alt; return p; })(), E.umg.stand().design, E.umg);
         c.getContext('2d').drawImage(gross, 0, 0, c.width, c.height);
       } catch (e) { /* egal */ }
@@ -1258,6 +1393,7 @@
     requestAnimationFrame(schritt);
   }
   function geaendert(aufbau) {
+    if (istK()) seiteSichern();
     if (!E.dirty) { E.dirty = true; const d = E.box.querySelector('.kt-dirty'); if (d) d.textContent = '● Noch nicht gespeichert'; }
     if (aufbau) aufbauen(); else neuZeichnen();
   }
@@ -1306,6 +1442,7 @@
   function eingabe(ev) {
     const t = ev.target;
     const typ = t.dataset.typ;
+    if (t.dataset.v === 'schrifthoch' && ev.type === 'change') return schriftHochladen(t);
     if (!E.v) return;
     if (t.dataset.v === 'post' && ev.type === 'change') { E.postId = t.value; return neuZeichnen(); }
     if (t.dataset.v === 'abhoch' && ev.type === 'change') return hochladen(t);
@@ -1316,6 +1453,9 @@
     const f = t.dataset.f; if (!f) return;
     let wert = t.type === 'checkbox' ? t.checked : t.type === 'range' ? parseFloat(t.value) : t.value;
     if (f === 'v.name') { E.v.name = wert; return geaendert(false); }
+    if (f === 'v.text') { E.v.text = wert; return geaendert(false); }
+    if (f === 'v.tiktok') { E.v.tiktok = wert; return geaendert(false); }
+    if (f === 'v.postZeit') { E.v.postMs = wert ? new Date(wert).getTime() || 0 : 0; return geaendert(false); }
     if (f === 'v.an') { E.v.an = wert; return geaendert(false); }
     if (f === 'v.dauer') { E.v.dauer = wert; const l = t.closest('.ki-fg').querySelector('label'); if (l) l.textContent = `Video-Länge: ${wert} Sek. (nur mit Animation oder Video)`; return geaendert(false); }
     if (f.startsWith('hg.texte.')) { E.v.hg.texte = { ...SOZ_TEXT_STD, ...(E.v.hg.texte || {}), [f.slice(9)]: wert }; return geaendert(false); }
@@ -1335,6 +1475,12 @@
     const f = input.files && input.files[0]; input.value = '';
     if (!f) return;
     try { const a = await E.umg.ablageHoch(f); E.umg.meldung('Bild gespeichert.'); const e = elAkt(); if (e && e.typ === 'bild' && e.quelle === 'ablage') { e.datei = a.id; geaendert(true); } else aufbauen(); }
+    catch (e) { E.umg.meldung(e.message, 1); }
+  }
+  async function schriftHochladen(input) {
+    const f = input.files && input.files[0]; input.value = '';
+    if (!f) return;
+    try { await E.umg.schriftHoch(f); E.umg.meldung('Schrift gespeichert – jetzt bei „Schrift“ wählbar.'); schriftenSetzen(E.umg.stand().schriften); aufbauen(); }
     catch (e) { E.umg.meldung(e.message, 1); }
   }
   async function videoHochladen(input) {
@@ -1363,9 +1509,16 @@
       await E.umg.igApi('POST', `/api/video/${encodeURIComponent(id)}/weg`, {});
       E.umg.stand().videos = (E.umg.stand().videos || []).filter(x => x.id !== id); aufbauen();
     });
+    if (v === 'schriftweg') return knopf(async () => {
+      if (!confirm('Diese Schrift löschen? Texte, die sie nutzen, bekommen wieder die Standard-Schrift.')) return;
+      await E.umg.igApi('POST', `/api/schrift/${encodeURIComponent(id)}/weg`, {});
+      E.umg.stand().schriften = (E.umg.stand().schriften || []).filter(x => x.id !== id); schriftenSetzen(E.umg.stand().schriften); aufbauen();
+    });
     if (v === 'oeffnen') {
-      if (E.dirty && E.id !== id && !confirm('Änderungen an der offenen Vorlage verwerfen?')) return;
-      const x = vorlagen().find(y => y.id === id); E.v = x ? kopie(x) : null; E.id = id; E.sel = ''; E.dirty = false; E.postId = ''; E.spielt = false; return aufbauen();
+      if (E.dirty && E.id !== id && !confirm(istK() ? 'Änderungen am offenen Post verwerfen?' : 'Änderungen an der offenen Vorlage verwerfen?')) return;
+      const x = vorlagen().find(y => y.id === id); E.v = x ? kopie(x) : null; E.id = id; E.sel = ''; E.dirty = false; E.postId = ''; E.spielt = false;
+      if (E.v && istK()) seiteLaden(0);
+      return aufbauen();
     }
     if (v === 'neuauf') { E.neuOffen = !E.neuOffen; return aufbauen(); }
     if (v === 'neuformat') { E.neuFormat = b.dataset.wert; return aufbauen(); }
@@ -1375,10 +1528,44 @@
       E.spielt = false; E.neuOffen = false;
       n.an = true; n.serien = [];
       E.v = n; E.id = ''; E.sel = ''; E.postId = ''; E.dirty = true;
+      if (istK()) { E.v = zuEntwurf(n); seiteLaden(0); }
       return aufbauen();
     }
     if (!E.v && v !== 'abweg' && v !== 'abnimm') return;
     if (v === 'waehle') { E.sel = id; return aufbauen(); }
+    if (istK()) {   // 🎨 Seiten und Posten
+      const l = E.v.seiten;
+      if (v === 'kseite') { seiteSichern(); seiteLaden(+b.dataset.wert); E.spielt = false; return aufbauen(); }
+      if ((v === 'kplus' || v === 'kdoppel') && l.length < K_MAX && E.v.format !== 'story') {
+        seiteSichern();
+        l.splice(E.seite + 1, 0, v === 'kplus' ? { hg: kopie(E.v.hg), elemente: [] } : neueIds([kopie(l[E.seite])])[0]);
+        seiteLaden(E.seite + 1); return geaendert(true);
+      }
+      if ((v === 'klinks' || v === 'krechts') && l.length > 1) {
+        seiteSichern(); const j = E.seite + (v === 'klinks' ? -1 : 1); if (j < 0 || j >= l.length) return;
+        [l[E.seite], l[j]] = [l[j], l[E.seite]]; seiteLaden(j); return geaendert(true);
+      }
+      if (v === 'kseiteweg' && l.length > 1) { if (!confirm(`Seite ${E.seite + 1} löschen?`)) return; seiteSichern(); l.splice(E.seite, 1); seiteLaden(Math.min(E.seite, l.length - 1)); return geaendert(true); }
+      if (v === 'kplanen') return knopf(kPlanen);
+      if (v === 'kjetzt') return knopf(async () => {
+        const c = kClip(); if (!c) return;
+        if (E.dirty && !confirm('Es gibt Änderungen, die noch nicht eingeplant sind. Trotzdem den eingeplanten Stand jetzt posten?')) return;
+        if (!confirm('Jetzt auf Instagram posten?')) return;
+        const r = await E.umg.igApi('POST', `/api/clip/${c.id}/jetzt`, {});
+        E.umg.meldung(r.gepostet ? 'Gepostet ✓' : 'Ging nicht raus – siehe Hinweis.', !r.gepostet); await E.umg.gespeichert();
+      });
+      if (v === 'kraus') return knopf(async () => {
+        const c = kClip(); if (!c || !confirm('Aus dem Plan nehmen? Der Entwurf bleibt.')) return;
+        await E.umg.igApi('POST', `/api/clip/${c.id}/weg`, {});
+        E.v.clip = ''; await kSpeichern(); E.umg.meldung('Aus dem Plan genommen.'); await E.umg.gespeichert();
+      });
+      if (v === 'kladen') return knopf(async () => {
+        seiteSichern();
+        const m = await kMedien(E.v), name = String(E.v.name || 'post').replace(/[^\wäöüÄÖÜß -]/g, '').trim() || 'post';
+        const dl = (blob, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+        if (m.video) dl(m.video, name + '.mp4'); else m.bilder.forEach((x, i) => dl(x, `${name}${m.bilder.length > 1 ? '-' + (i + 1) : ''}.jpg`));
+      });
+    }
     if (v === 'hoch' || v === 'runter') {
       const l = E.v.elemente, i = l.findIndex(e => e.id === id), j = v === 'hoch' ? i + 1 : i - 1;
       if (i < 0 || j < 0 || j >= l.length) return;
@@ -1405,6 +1592,7 @@
       await E.umg.igApi('POST', `/api/ablage/${encodeURIComponent(id)}/weg`, {});
       E.umg.stand().ablage = (E.umg.stand().ablage || []).filter(x => x.id !== id); aufbauen();
     });
+    if (v === 'speichern' && istK()) return knopf(async () => { await kSpeichern(); E.umg.meldung('Entwurf gespeichert.'); aufbauen(); });
     if (v === 'speichern') return knopf(async () => {
       const d = await E.umg.igApi('POST', '/api/vorlage', { vorlage: { ...kopie(E.v), id: E.id || undefined } });
       E.id = d.id; E.v.id = d.id; E.v.v = d.v; E.dirty = false;
@@ -1412,8 +1600,18 @@
       if (i >= 0) l[i] = kopie(E.v); else l.push(kopie(E.v));
       E.umg.meldung((E.v.fuer || []).length ? 'Vorlage gespeichert.' : 'Vorlage gespeichert – im Reiter „🔁 Zuteilung“ anhaken, wo sie drankommt.'); await E.umg.gespeichert();
     });
+    if (v === 'kopie' && istK()) { seiteSichern(); const n = ohneAlias(E.v); n.name = (n.name || 'Post') + ' (Kopie)'; delete n.id; n.clip = ''; n.postMs = 0; neueIds(n.seiten); E.v = n; E.id = ''; E.dirty = true; seiteLaden(E.seite); return aufbauen(); }
     if (v === 'kopie') { const n = kopie(E.v); n.name = (n.name || 'Vorlage') + ' (Kopie)'; delete n.id; n.elemente.forEach(e => { e.id = neueId(); }); E.v = n; E.id = ''; E.dirty = true; return aufbauen(); }
-    if (v === 'verwerfen') { const x = vorlagen().find(y => y.id === E.id); E.v = x ? kopie(x) : null; if (!x) E.id = ''; E.dirty = false; E.sel = ''; return aufbauen(); }
+    if (v === 'verwerfen') { const x = vorlagen().find(y => y.id === E.id); E.v = x ? kopie(x) : null; if (!x) E.id = ''; E.dirty = false; E.sel = ''; if (E.v && istK()) seiteLaden(0); return aufbauen(); }
+    if (v === 'loeschen' && istK()) return knopf(async () => {
+      const c = kClip();
+      if (!confirm(c && !c.gepostet ? 'Diesen Post löschen? Er ist eingeplant – er wird auch aus dem Plan genommen.' : 'Diesen Post löschen?')) return;
+      if (c && !c.gepostet) await E.umg.igApi('POST', `/api/clip/${c.id}/weg`, {});
+      if (E.id) await E.umg.igApi('POST', `/api/kreativ/${encodeURIComponent(E.id)}/weg`, {});
+      E.umg.stand().kreativ = vorlagen().filter(x => x.id !== E.id);
+      E.v = null; E.id = ''; E.dirty = false; E.sel = '';
+      E.umg.meldung('Post gelöscht.'); await E.umg.gespeichert();
+    });
     if (v === 'loeschen') return knopf(async () => {
       if (!confirm('Diese Vorlage löschen?')) return;
       if (E.id) await E.umg.igApi('POST', `/api/vorlage/${encodeURIComponent(E.id)}/weg`, {});
@@ -1567,8 +1765,17 @@
 #instaApp .kv-videos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
 #instaApp .kv-videos video{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
 #instaApp .kv-anim{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
-#instaApp .kv-anim select{width:auto}`;
+#instaApp .kv-anim select{width:auto}
+#instaApp .kv-seiten{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#instaApp .kv-seiten button{background:#0d0e13;border:1px solid var(--line);color:var(--steel);font-weight:700;font-size:12px;padding:6px 10px;cursor:pointer}
+#instaApp .kv-seiten button.an{border-color:var(--red);color:#fff;background:rgba(225,19,36,.15)}
+#instaApp .kv-schriften{display:grid;gap:6px;margin-bottom:10px}
+#instaApp .kv-schriften .kv-ab{padding:8px 36px 8px 10px}
+#instaApp .kv-schriften .kv-ab span{color:#fff}
+#instaApp .kv-schriften .kv-ab button{right:6px;top:8px}
+#instaApp .kv-posten{margin-top:14px}
+#instaApp .kv-posten textarea{width:100%;box-sizing:border-box}`;
   document.head.appendChild(css);
 
-  window.K888Vorlagen = { editor, zuteilung, zeichnen, bildFuer, videoFuer, istVideo, VORSCHLAEGE, SCHRIFTEN, formatVon, ARTEN };
+  window.K888Vorlagen = { editor, zuteilung, zeichnen, bildFuer, videoFuer, istVideo, VORSCHLAEGE, SCHRIFTEN, formatVon, ARTEN, schriftenSetzen };
 })();
