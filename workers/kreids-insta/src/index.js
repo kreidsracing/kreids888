@@ -987,7 +987,7 @@ async function stand(env, s) {
     const rk = rennKey(p.id), alt = kbus['kbu:' + rk];
     if (p.kalenderBild && (!alt || alt.url !== p.kalenderBild)) { const neu = { url: p.kalenderBild, startMs: p.startMs }; await s.schreib('kbu:' + rk, neu); kbus['kbu:' + rk] = neu; }
   }
-  const [vorlagenRoh, ablageRoh, videosRoh, kreativRoh, schriftRoh] = await Promise.all([s.liste('vorlage:'), s.liste('ablageinfo:'), s.liste('video:'), s.liste('kreativ:'), s.liste('schriftinfo:')]);
+  const [vorlagenRoh, ablageRoh, videosRoh, kreativRoh, schriftRoh, spruecheRoh] = await Promise.all([s.liste('vorlage:'), s.liste('ablageinfo:'), s.liste('video:'), s.liste('kreativ:'), s.liste('schriftinfo:'), s.lies('sprueche')]);
   const vorlagen = Object.values(vorlagenRoh).filter(v => v && v.id).sort((a, b) => (a.erstellt || 0) - (b.erstellt || 0));
   const vVersion = Object.fromEntries(vorlagen.map(v => [v.id, v.v || 0]));
   await vorlagenZuteilen(s, plan, st, vorlagen, cfg);
@@ -1058,6 +1058,7 @@ async function stand(env, s) {
     clips, clipcfg, streams, streamsAlt, clipnr: clipnr || {},
     erledigt, vorlagen,
     kreativ: Object.values(kreativRoh).filter(v => v && v.id).sort((a, b) => (b.v || 0) - (a.v || 0)),   // 🎨 Kreativ-Entwürfe (NEU 13.12.2026)
+    sprueche: { eigene: (spruecheRoh && spruecheRoh.eigene) || [], benutzt: (spruecheRoh && spruecheRoh.benutzt) || [] },   // 💬 NEU 14.12.2026
     schriften: Object.entries(schriftRoh).map(([k, a]) => ({ id: k.slice(12), name: a.name || 'Schrift', url: `${env.ORIGIN}/schrift/${k.slice(12)}`, zeit: a.zeit || 0 })).sort((a, b) => a.zeit - b.zeit),
     videos: Object.entries(videosRoh).filter(([, v]) => v && v.fertig).map(([k, v]) => ({ id: k.slice(6), name: v.name || '', ton: !!v.ton, dauer: v.dauer || 0, url: `${env.ORIGIN}/video/${k.slice(6)}`, zeit: v.zeit || 0 })).sort((a, b) => b.zeit - a.zeit),
     ablage: Object.entries(ablageRoh).map(([k, a]) => ({ id: k.slice(11), name: a.name || '', url: `${env.ORIGIN}/ablage/${k.slice(11)}`, zeit: a.zeit || 0 })).sort((a, b) => b.zeit - a.zeit),
@@ -1295,6 +1296,19 @@ async function api(req, env, url) {
   }
   const kw = pfad.match(/^\/api\/kreativ\/([a-z0-9]{1,40})\/weg$/);
   if (kw && req.method === 'POST') { await s.loesch(['kreativ:' + kw[1]]); return antwort({ ok: true }); }
+  // 💬 Sprüche (NEU 14.12.2026): eigene Sprüche und die schon geposteten (damit keiner doppelt drankommt)
+  if (pfad === '/api/sprueche' && req.method === 'POST') {
+    const b = await json(), alt = (await s.lies('sprueche')) || {};
+    const sauber = x => String(x || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    let eigene = Array.isArray(alt.eigene) ? alt.eigene : [], benutzt = Array.isArray(alt.benutzt) ? alt.benutzt : [];
+    if (Array.isArray(b.eigene)) eigene = b.eigene.map(sauber).filter(Boolean);
+    if (b.neu) { const n = sauber(b.neu); if (n && !eigene.some(x => x.toLowerCase() === n.toLowerCase())) eigene.push(n); }
+    if (Array.isArray(b.benutzt)) for (const x of b.benutzt.map(sauber).filter(Boolean)) if (!benutzt.includes(x)) benutzt.push(x);
+    if (b.freigeben === true) benutzt = [];
+    const neu = { eigene: [...new Set(eigene)].slice(0, 300), benutzt: benutzt.slice(-500) };
+    await s.schreib('sprueche', neu);
+    return antwort({ ok: true, ...neu });
+  }
   // Eigene Schriften (TTF, OTF, WOFF, WOFF2 bis 1,5 MB) – für Kreativ und Vorlagen
   if (pfad === '/api/schrift' && req.method === 'POST') {
     const u8 = new Uint8Array(await req.arrayBuffer());
