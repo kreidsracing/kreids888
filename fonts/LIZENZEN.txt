@@ -1,0 +1,23 @@
+Schriften für Kreids Insta (Vorlagen und Kreativ)
+================================================
+Alle Schriften sind frei nutzbar, auch für eigene Posts und Videos. Quelle: Google Fonts über Fontsource (npm, Version 5.3.1),
+nur der Zeichensatz „latin“ (enthält ÄÖÜäöüß).
+
+Schriften-Paket vom 14.12.2026:
+- Monoton: SIL Open Font License 1.1, Copyright (c) 2011, Vernon Adams, Reserved Font Name „Monoton“
+- Tilt Neon: SIL Open Font License 1.1, Copyright 2019 The Tilt Project Authors
+- Neonderthaw: SIL Open Font License 1.1, Copyright 2014-2021 The Neonderthaw Project Authors
+- Faster One: SIL Open Font License 1.1, Copyright 2012 The Faster Project Authors, Reserved Font Name „Faster“
+- Audiowide: SIL Open Font License 1.1, Copyright (c) 2012 Brian J. Bonislawsky (Astigmatic), Reserved Font Name „Audiowide“
+- Michroma: SIL Open Font License 1.1, Copyright 2011 The Michroma Project Authors
+- Exo 2: SIL Open Font License 1.1, Copyright 2013 The Exo 2 Project Authors
+- Chakra Petch: SIL Open Font License 1.1, Copyright 2018 The Chakra Petch Project Authors
+- Permanent Marker: Apache License 2.0 (Font Diner)
+- Sedgwick Ave Display: SIL Open Font License 1.1, Copyright 2017 The Sedgwick Ave Project Authors
+- Bangers: SIL Open Font License 1.1, Copyright 2010 The Bangers Project Authors
+- Press Start 2P: SIL Open Font License 1.1, Copyright 2012 The Press Start 2P Project Authors, Reserved Font Name „Press Start 2P“
+- Bungee Shade: SIL Open Font License 1.1, Copyright 2023 The Bungee Project Authors
+- Rubik Glitch: SIL Open Font License 1.1, Copyright 2020 The Rubik Filtered Project Authors
+- Kaushan Script: SIL Open Font License 1.1, Copyright (c) 2011 Pablo Impallari und Igino Marini, Reserved Font Name „Kaushan Script“
+
+Lizenztexte: https://openfontlicense.org und https://www.apache.org/licenses/LICENSE-2.0
