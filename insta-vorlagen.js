@@ -1,13 +1,16 @@
 // ═══════════════════════════════════════════════════════════
 // Kreids888 · Vorlagen-Bau für die Instagram-Posts (Reiter „🧩 Vorlagen“ im Dashboard)
 // • Formate: Feed 1080×1350 (Ankündigung, Ergebnis) · Story 1080×1920 (Raceday, Wochenplan)
-// • Ebenen: Text (Platzhalter, 10 Schriften), Bild (Ich-Bild, Team-Bild, Logo, eigene Bilder), Form, Termine
+// • Ebenen: Text (Platzhalter, 25 Schriften), Bild (Ich-Bild, Team-Bild, Logo, eigene Bilder), Form, Termine
 // • Hintergrund: Bild des Rennens, eigenes Bild, Farbe – oder ein fertiges Kreids-Design als Grundlage
 // • Animationen (Ampel, Alarm, Strecke, Flagge, Countdown …) und Video-Hintergrund → Post wird ein Video (MP4, höchstens 15 s)
 // • Klicken = auswählen · Ziehen = verschieben · Mausrad = Größe
 // • Gespeichert im Worker kreids-insta (vorlage:<id>), eigene Bilder in der Ablage (ablage:<id>)
 // • NEU 13.12.2026: derselbe Editor auch für den Reiter „🎨 Kreativ“ (umg.art = 'kreativ'): eigene Posts mit bis zu 10 Seiten,
 //   gespeichert als kreativ:<id>, dazu eigene Schriften (schrift:<id>), die auch in den Vorlagen gehen
+// • NEU 14.12.2026: Schriften-Paket (+15: Neon, Racing, Street, Retro), Effekte Neon-Röhre, Neon-Umriss, Chrom, Gold,
+//   Feuer mit Leuchtstärke, Bewegung „Neon-Flackern“, Hintergrund „Retro-Sonne“ und „Neon-Lichter“,
+//   🎲 Sprüche (Themen, eigene, gepostete kommen nicht nochmal), 🎲 Text vorschlagen, ✨ Looks mit 1 Klick + Zufalls-Design
 // ═══════════════════════════════════════════════════════════
 (function () {
   'use strict';
@@ -37,8 +40,33 @@
     russo: ['Russo One', 'russo-one', [400]],
     orbitron: ['Orbitron', 'orbitron', [700, 900]],
     racing: ['Racing Sans One', 'racing-sans-one', [400]],
-    blackops: ['Black Ops One', 'black-ops-one', [400]]
+    blackops: ['Black Ops One', 'black-ops-one', [400]],
+    // NEU 14.12.2026: Schriften-Paket (frei nutzbar: SIL Open Font License, Permanent Marker: Apache 2.0)
+    monoton: ['Monoton', 'monoton', [400]],
+    tiltneon: ['Tilt Neon', 'tilt-neon', [400]],
+    neonderthaw: ['Neonderthaw', 'neonderthaw', [400]],
+    fasterone: ['Faster One', 'faster-one', [400]],
+    audiowide: ['Audiowide', 'audiowide', [400]],
+    michroma: ['Michroma', 'michroma', [400]],
+    exo2: ['Exo 2', 'exo-2', [800, 900]],
+    chakra: ['Chakra Petch', 'chakra-petch', [600, 700]],
+    marker: ['Permanent Marker', 'permanent-marker', [400]],
+    sedgwick: ['Sedgwick Ave Display', 'sedgwick-ave-display', [400]],
+    bangers: ['Bangers', 'bangers', [400]],
+    pressstart: ['Press Start 2P', 'press-start-2p', [400]],
+    bungeeshade: ['Bungee Shade', 'bungee-shade', [400]],
+    rubikglitch: ['Rubik Glitch', 'rubik-glitch', [400]],
+    kaushan: ['Kaushan Script', 'kaushan-script', [400]]
   };
+  // Gruppen für die Auswahl (eigene Schriften kommen als „Eigene“ dazu)
+  const SCHRIFT_GRUPPEN = [
+    ['Klassik', ['saira', 'anton', 'bebas', 'oswald', 'teko', 'barlow', 'russo']],
+    ['Racing', ['racing', 'fasterone', 'audiowide', 'michroma', 'exo2', 'chakra', 'orbitron']],
+    ['Neon', ['monoton', 'tiltneon', 'neonderthaw']],
+    ['Street & Comic', ['marker', 'sedgwick', 'bangers', 'blackops']],
+    ['Retro & Glitch', ['pressstart', 'bungeeshade', 'kaushan', 'rubikglitch']]
+  ];
+  const SCHREIBSCHRIFT = { neonderthaw: 1, kaushan: 1 };   // in GROSS kaum lesbar → beim Wählen „GROSS“ aus
   // Eigene Schriften (NEU 13.12.2026): Schlüssel e_<id> → [Familie, Link, [400], Anzeigename]
   let SCHRIFT_STAND = '';
   function schriftenSetzen(liste) {
@@ -208,6 +236,46 @@
       const o = t == null ? 0 : Math.floor(t * 24) * 37 % 160;
       g.translate(-o, -o); g.fillStyle = g.createPattern(RAUSCHEN, 'repeat'); g.fillRect(0, 0, B + 160, H + 160);
     } else if (art === 'karbon') { g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 6; for (let i = -H; i < B; i += 18) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H, H); g.stroke(); } }
+    else if (art === 'synthwave') synthwave(g, H, t);
+    else if (art === 'lichter') lichter(g, H, t);
+    g.restore();
+  }
+  // NEU 14.12.2026: 🌅 Retro-Sonne mit Neon-Gitter (80er) und ✨ Neon-Lichter (Bokeh). t = Zeit im Video (Gitter läuft, Lichter steigen)
+  const SONNE = new Map();
+  function synthwave(g, H, t) {
+    const hz = Math.round(H * 0.62), r = Math.round(B * 0.27), cx = B / 2, cy = hz - r * 0.28;
+    g.save(); g.fillStyle = '#ffffff';
+    for (let i = 0; i < 70; i++) { const h = zahlAus('stern' + i), s = 1 + ((h >>> 28) % 2); g.globalAlpha = 0.25 + ((h >>> 22) % 60) / 100; g.fillRect(h % B, (h >>> 11) % Math.max(1, hz - 40), s, s); }
+    g.restore();
+    if (!SONNE.has(r)) {
+      const c = document.createElement('canvas'); c.width = c.height = r * 2; const s = c.getContext('2d');
+      const gr = s.createLinearGradient(0, 0, 0, r * 2); gr.addColorStop(0, '#ffe45e'); gr.addColorStop(0.45, '#ff8a3d'); gr.addColorStop(1, '#ff2d95');
+      s.fillStyle = gr; s.beginPath(); s.arc(r, r, r, 0, Math.PI * 2); s.fill();
+      s.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 7; i++) s.fillRect(0, r * (1.02 + i * 0.14), r * 2, r * (0.025 + i * 0.012));
+      SONNE.set(r, c);
+    }
+    g.save(); g.shadowColor = '#ff2d95'; g.shadowBlur = 90; g.drawImage(SONNE.get(r), cx - r, cy - r); g.restore();
+    g.save();
+    const bd = g.createLinearGradient(0, hz, 0, H); bd.addColorStop(0, '#12002a'); bd.addColorStop(1, '#050010');
+    g.fillStyle = bd; g.fillRect(0, hz, B, H - hz);
+    g.strokeStyle = '#ff2bd6'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 14; g.lineWidth = 3;
+    for (let k = -14; k <= 14; k++) { g.beginPath(); g.moveTo(cx + k * 26, hz); g.lineTo(cx + k * 190, H); g.stroke(); }
+    const lauf = t == null ? 0 : (t * 0.5) % 1;
+    for (let i = 0; i < 14; i++) { const p = (i + lauf) / 14, y = hz + (H - hz) * p * p; g.lineWidth = 2 + p * 3; g.beginPath(); g.moveTo(0, y); g.lineTo(B, y); g.stroke(); }
+    g.lineWidth = 5; g.strokeStyle = '#ff7ad9'; g.beginPath(); g.moveTo(0, hz); g.lineTo(B, hz); g.stroke();
+    g.restore();
+  }
+  function lichter(g, H, t) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const FARBEN = ['255,43,214', '34,211,238', '139,92,246', '255,138,0'];
+    for (let i = 0; i < 36; i++) {
+      const h = zahlAus('licht' + i), r = 22 + ((h >>> 20) % 80), x = h % B, y0 = (h >>> 9) % H, spann = H + 2 * r;
+      const y = t == null ? y0 : (((y0 - t * (12 + r * 0.25)) % spann) + spann) % spann - r;
+      const f = FARBEN[(h >>> 5) % 4], a = 0.18 + ((h >>> 13) % 25) / 100;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${f},${a})`); gr.addColorStop(0.55, `rgba(${f},${a * 0.35})`); gr.addColorStop(1, `rgba(${f},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
     g.restore();
   }
   async function hintergrund(g, v, p, design, umg, H, info, opt = {}) {
@@ -275,12 +343,63 @@
     else if (art === 'blinken') { if (Math.floor(t * 2.5) % 2) return false; }
     else if (art === 'wackeln') { g.translate(cx, cy); g.rotate(0.05 * Math.sin(Math.PI * 2 * 2.2 * t)); g.translate(-cx, -cy); }
     else if (art === 'glitch') { const f = Math.floor(t * 14), r = zahlAus(el.id + f) % 100; if (r < 30) g.translate((r % 7 - 3) * 9, (r % 5 - 2) * 3); }
+    else if (art === 'flackern') {   // NEU 14.12.2026: Neon geht an (flackert kurz) und flackert danach ab und zu
+      const s = t - (el.animStart || 0); if (s < 0) return false;
+      const r = zahlAus((el.id || 'x') + ':' + Math.floor(t * 24)) % 100;
+      if (s < 0.9) { if (r < 40) return false; if (r < 60) g.globalAlpha *= 0.35; }
+      else if (r < 3) return false;
+      else if (r < 8) g.globalAlpha *= 0.45;
+    }
     return true;
   }
   function drehen(g, el, box) {
     if (!el.drehung) return;
     const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     g.translate(cx, cy); g.rotate(el.drehung * Math.PI / 180); g.translate(-cx, -cy);
+  }
+  // ─── NEU 14.12.2026: Effekte Neon-Röhre, Neon-Umriss, Chrom, Gold, Feuer (L = Leuchtstärke, 1 = normal) ───
+  const hexZahlen = c => { let s = String(c || '').replace('#', ''); if (s.length === 3) s = s.split('').map(x => x + x).join(''); const n = parseInt(s.slice(0, 6), 16); return isNaN(n) ? [255, 255, 255] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const mischen = (a, b, w) => { const x = hexZahlen(a), y = hexZahlen(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * w).toString(16).padStart(2, '0')).join(''); };
+  const SONDER_FX = { neonroehre: 1, neonumriss: 1, chrom: 1, gold: 1, feuer: 1 };
+  const LEUCHT_FX = { neon: 1, neonroehre: 1, neonumriss: 1, feuer: 1 };
+  const METALL = {   // Farbverlauf je Zeile, von oben (0) nach unten (1)
+    chrom: { rand: '#0b1020', stopps: [[0, '#ffffff'], [0.4, '#aeb9ca'], [0.49, '#2a3140'], [0.53, '#e9eef5'], [0.78, '#8e9bb0'], [1, '#d7dee9']] },
+    gold: { rand: '#3a2400', stopps: [[0, '#fff4c2'], [0.38, '#f6c445'], [0.5, '#9a6100'], [0.56, '#ffd96b'], [0.82, '#c88a12'], [1, '#ffe9a3']] },
+    feuer: { stopps: [[0, '#8f0000'], [0.35, '#ff3d00'], [0.7, '#ffa600'], [1, '#fff3b0']] }
+  };
+  function sonderEffekt(g, fx, el, alle, cap, size, t, L) {
+    g.save();
+    if (fx === 'neonroehre' || fx === 'neonumriss') {
+      const c = el.farbe || '#ff2bd6', summen = t == null ? 1 : 0.93 + 0.07 * Math.sin(t * 31 + (zahlAus(el.id || 'x') % 7));
+      g.shadowColor = c; g.strokeStyle = c; g.fillStyle = c;
+      g.lineWidth = Math.max(2, size * (fx === 'neonumriss' ? 0.055 : 0.035));
+      g.globalAlpha *= 0.65; g.shadowBlur = Math.min(200, size * 1.1 * L * summen);
+      alle((z, x, y) => (fx === 'neonumriss' ? g.strokeText(z, x, y) : g.fillText(z, x, y)));   // weites Leuchten
+      g.shadowBlur = Math.min(120, size * 0.55 * L * summen);
+      alle((z, x, y) => (fx === 'neonumriss' ? g.strokeText(z, x, y) : g.fillText(z, x, y)));
+      g.globalAlpha /= 0.65; g.shadowBlur = Math.min(90, size * 0.32 * L);
+      alle((z, x, y) => g.strokeText(z, x, y));                                                 // die Röhre
+      g.shadowBlur = Math.min(24, size * 0.06 * L);
+      if (fx === 'neonroehre') { g.fillStyle = mischen(c, '#ffffff', 0.72); alle((z, x, y) => g.fillText(z, x, y)); }   // heller Kern
+      else { g.lineWidth = Math.max(1, size * 0.016); g.strokeStyle = mischen(c, '#ffffff', 0.85); alle((z, x, y) => g.strokeText(z, x, y)); }
+      g.restore(); return;
+    }
+    const M = METALL[fx];
+    const verlaufFuer = y => { const gr = g.createLinearGradient(0, y - cap * 1.02, 0, y + size * 0.04); M.stopps.forEach(([o, f]) => gr.addColorStop(o, f)); return gr; };
+    if (fx === 'feuer') {
+      const lodern = t == null ? 1 : 0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 5.3 + 1);
+      g.shadowColor = '#ff5a00'; g.globalAlpha *= 0.75; g.shadowBlur = Math.min(160, size * 0.6 * L * lodern);
+      alle((z, x, y) => { g.fillStyle = verlaufFuer(y); g.fillText(z, x, y); });
+      g.globalAlpha /= 0.75; g.shadowBlur = Math.min(60, size * 0.18 * L);
+      alle((z, x, y) => { g.fillStyle = verlaufFuer(y); g.fillText(z, x, y); });
+    } else {   // Chrom, Gold: dunkler Rand mit Schatten, darauf der Metall-Verlauf
+      g.lineWidth = Math.max(2, size * 0.06); g.strokeStyle = M.rand; g.lineJoin = 'round';
+      g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = Math.min(60, size * 0.12); g.shadowOffsetY = size * 0.035;
+      alle((z, x, y) => g.strokeText(z, x, y));
+      g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+      alle((z, x, y) => { g.fillStyle = verlaufFuer(y); g.fillText(z, x, y); });
+    }
+    g.restore();
   }
   function textZeichnen(g, el, text, t) {
     el._box = null;
@@ -323,11 +442,13 @@
       const d = size * 0.045, f = t == null ? 0 : Math.floor(t * 14), j = t == null ? 1 : 0.6 + (zahlAus(el.id + f) % 80) / 100;
       g.globalAlpha *= 0.85; g.fillStyle = '#00e5ff'; alle((z, x, y) => g.fillText(z, x - d * j, y)); g.fillStyle = '#ff2bd6'; alle((z, x, y) => g.fillText(z, x + d * j, y)); g.globalAlpha /= 0.85;
     }
-    if (fx === 'neon') { g.shadowColor = el.farbe || '#fff'; g.shadowBlur = size * 0.45; }
-    else if (el.schatten && fx !== '3d') { g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = size * 0.14; g.shadowOffsetY = size * 0.04; }
+    const L = klemm(el.leucht ?? 1, 0.2, 3);
+    if (fx === 'neon') { g.shadowColor = el.farbe || '#fff'; g.shadowBlur = Math.min(220, size * 0.45 * L); }
+    else if (el.schatten && fx !== '3d' && !SONDER_FX[fx]) { g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = size * 0.14; g.shadowOffsetY = size * 0.04; }
     const fuell = () => { if (el.verlauf) { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, el.farbe || '#fff'); gr.addColorStop(1, el.farbe2 || '#ffd400'); return gr; } return el.farbe || '#fff'; };
     if (fx === 'umriss') { g.lineWidth = Math.max(3, el.randB || size * 0.035); g.strokeStyle = fuell(); alle((z, x, y) => g.strokeText(z, x, y)); }
-    else { g.fillStyle = fuell(); alle((z, x, y) => g.fillText(z, x, y)); if (fx === 'neon') { g.shadowBlur = size * 0.15; alle((z, x, y) => g.fillText(z, x, y)); } }
+    else if (SONDER_FX[fx]) sonderEffekt(g, fx, el, alle, cap, size, t, L);
+    else { g.fillStyle = fuell(); alle((z, x, y) => g.fillText(z, x, y)); if (fx === 'neon') { g.shadowBlur = Math.min(80, size * 0.15 * L); alle((z, x, y) => g.fillText(z, x, y)); } }
     g.restore();
     if ('letterSpacing' in g) g.letterSpacing = '0px';
     el._box = el.box === 'band' ? { x: 0, y: box.y, w: B, h: box.h } : box;
@@ -1030,6 +1151,7 @@
         : `<div class="ki-konto ${c.fehler ? 'rot' : 'gruen'}">● Geplant: ${esc(zeitText(c.postMs))}${c.tiktok ? ' · auch TikTok-Entwurf' : ''}</div>${c.fehler ? `<div class="ki-hinweis rot">⚠ ${esc(c.fehler)}</div>` : ''}`;
     return `<div class="ki-panel kv-posten"><h3>📤 Posten</h3>
       ${v.format === 'story' ? '<div class="ki-dim">Story: Instagram zeigt keinen Text darunter.</div>' : `<div class="ki-fg"><label>Text unter dem Post</label><textarea rows="5" data-f="v.text" maxlength="2200" placeholder="Dein Text, Hashtags …">${esc(v.text || '')}</textarea></div>
+      <div class="ki-knoepfe"><button type="button" class="btn btn-ghost ki-k" data-v="ktext"><span>🎲 Text vorschlagen</span></button></div>
       <div class="ki-dim">#simracing #iracing #gt3 #crash kommen wie bei allen Posts von selbst in die erste Zeile.</div>`}
       <div class="ki-reihe"><div class="ki-fg"><label>Wann</label><input type="datetime-local" data-f="v.postZeit" value="${esc(zeitFeld(v.postMs))}"></div>
         ${tk.verbunden ? `<label class="chk"><input type="checkbox" data-f="v.tiktok" ${v.tiktok ? 'checked' : ''}> Auch als TikTok-Entwurf</label>` : ''}</div>
@@ -1082,6 +1204,7 @@
     if (alt && !alt.gepostet) { try { await um.igApi('POST', `/api/clip/${alt.id}/weg`, {}); } catch (e) { /* war schon weg */ } }
     v.clip = r.id;
     await kSpeichern();
+    await spruecheBenutzt(v);
     um.meldung(`📅 Eingeplant: ${zeitText(r.postMs)}`);
     await um.gespeichert();
   }
@@ -1091,6 +1214,194 @@
     E.id = d.id; E.v.id = d.id; E.v.v = d.v; E.dirty = false;
     const st = E.umg.stand(), l = st.kreativ || (st.kreativ = []), i = l.findIndex(x => x.id === d.id), neu = ohneAlias(E.v);
     if (i >= 0) l[i] = neu; else l.unshift(neu);
+  }
+  // ═══ NEU 14.12.2026: 💬 Sprüche automatisch ═══
+  // 🎲 am Text holt einen Spruch aus dem gewählten Thema. Eigene Sprüche und die schon geposteten liegen im Worker
+  // (sprueche: { eigene, benutzt }). Gepostete kommen nicht nochmal dran, bis man sie wieder freigibt.
+  const SPRUCH_THEMEN = [['alle', '🎲 Alle Themen'], ['rennen', '🏎 Rennen'], ['motivation', '💪 Motivation'], ['stream', '🔴 Live & Stream'], ['team', '🤝 Team'],
+    ['sieg', '🏆 Sieg & Podium'], ['pech', '💥 Crash & Pech'], ['training', '⏱ Training'], ['gruss', '☕ Gruß & Wochenende'], ['eigene', '✍ Eigene']];
+  const SPRUECHE = {
+    rennen: ['Vollgas bis zur Zielflagge', 'Kurve rein, Kopf aus, Gas an', 'Bremsen ist auch nur eine Meinung', 'Spät bremsen, früh grinsen',
+      'Die Lücke war da. Kurz.', 'Ideallinie? Nie gehört.', 'Reifen warm, Puls hoch', 'Wer bremst, verliert', 'Eine Runde. Alles geben.',
+      'Das Limit wohnt hinter der nächsten Kurve', 'Kerbs sind zum Benutzen da', 'Windschatten ist mein bester Freund', 'Rein in die Kurve, raus mit Stil',
+      'Rückspiegel nur für Notfälle', 'Ich fahre nicht, ich fliege tief', 'Zentimeter entscheiden', 'Bis zum letzten Meter', 'Drei breit in die Eins',
+      'Startplatz egal. Zielplatz zählt.', 'Gas. Lenken. Hoffen.', 'Erst die Lücke, dann der Plan', 'Kurve eins wird wild', 'Keiner schenkt dir einen Platz'],
+    motivation: ['Heute schneller als gestern', 'Jede Runde ein bisschen besser', 'Aufgeben ist keine Rennlinie', 'Kleine Schritte, schnelle Runden',
+      'Fehler machen schnell', 'Die Stoppuhr lügt nicht', 'Training schlägt Talent', 'Fokus. Atmen. Bremspunkt.', 'Nicht reden. Fahren.',
+      'Zehntel für Zehntel', 'Dranbleiben lohnt sich', 'Besser wird man nur auf der Strecke', 'Mut ist der schnellste Gang', 'Hinfallen, Reset, weiter',
+      'Gestern war Übung, heute zählt es', 'Wer aufhört, wird überholt'],
+    stream: ['Heute live. Komm vorbei.', 'Rennabend! Bist du dabei?', 'Montag ist Renntag', 'Chat an, Helm auf', 'Live auf Twitch, Vollgas im Chat',
+      'Popcorn raus, es wird eng', 'Wir sehen uns auf der Strecke', 'Heute gibt es Drama. Garantiert.', 'Schalt ein, es wird laut',
+      'Live ist live. Auch die Fehler.', 'Der Chat fährt mit', 'Kommt rein, wir fahren los', 'Heute Abend wird gerast', 'Helm auf, Kamera an'],
+    team: ['Konstanz bis ins Ziel', 'Zusammen schneller', 'Ein Team. Ein Ziel.', 'Stint für Stint zusammen', 'Fahrerwechsel? Läuft.',
+      'Teamwork macht Rundenzeiten', 'Einer für alle, alle für P1', 'Wir fahren als Team', 'Boxenfunk an, Team an Bord', 'Gemeinsam bis zur Zielflagge',
+      'Das Team ist der Turbo', 'Wer allein fährt, kommt nie so weit'],
+    sieg: ['P1. Einfach P1.', 'Ganz oben ist die Luft am besten', 'Podium! Das bleibt.', 'Sieg. Mehr gibt es nicht zu sagen.', 'Von hinten nach vorn',
+      'Aufholjagd des Jahres', 'Heute hat alles gepasst', 'Pokal ins Regal', 'Die Zielflagge gehört uns', 'Das war die perfekte Runde',
+      'Erster. Endlich.', 'Keiner holt mich ein', 'Champagner für alle'],
+    pech: ['Das war so nicht geplant', 'Plan A: Gewinnen. Plan B: Ankommen.', 'Wand gefunden', 'Kies ist auch eine Strecke', 'Kurz die Landschaft angeschaut',
+      'Bremspunkt verpasst. Wieder.', 'Rückwärts ist auch eine Richtung', 'Das Auto wollte da hin', 'Physik 1, ich 0', 'Wer hat die Wand dahin gestellt?',
+      'Das tut weh', 'Upsi. Großes Upsi.', 'Dreher mit Stil', 'Wenigstens sah es gut aus', 'Mein Spotter war im Urlaub', 'Incidents sammeln wie Sticker',
+      'Fast Repair, ich brauch dich', 'Die Mauer hat gewonnen'],
+    training: ['Hotlap-Zeit!', 'Noch eine Runde. Nur noch eine.', 'Bestzeit gejagt, Bestzeit gefangen', 'Die Stoppuhr ist mein Gegner',
+      'Zehntel suchen, Zehntel finden', 'Setup gebastelt, Zeit geholt', 'Runde für Runde schneller', 'Im Training sind alle Weltmeister',
+      'Bremspunkt neu definiert', 'Ghost geschlagen', 'Die Telemetrie lügt nicht'],
+    gruss: ['Schönes Wochenende, Leute', 'Wochenende heißt Rennwochenende', 'Kaffee, Helm, los', 'Guten Morgen, Rennfans', 'Sonntag ist Renntag',
+      'Neue Woche, neue Bestzeit', 'Feierabend? Rennabend!', 'Gute Nacht und volle Tanks', 'Danke für eure Unterstützung', 'Danke fürs Zuschauen']
+  };
+  const spNorm = s => gross(String(s || '').trim()).replace(/\s+/g, ' ');
+  const spEigene = () => (((E && E.umg && E.umg.stand().sprueche) || {}).eigene) || [];
+  function spruchZiehen(thema) {
+    const st = (E && E.umg && E.umg.stand().sprueche) || {}, eigene = st.eigene || [];
+    const liste = thema === 'eigene' ? eigene : thema && thema !== 'alle' ? (SPRUECHE[thema] || []) : [...Object.values(SPRUECHE).flat(), ...eigene];
+    if (!liste.length) return '';
+    const benutzt = new Set((st.benutzt || []).map(spNorm)), eben = new Set(((E && E.spZuletzt) || []).map(spNorm));
+    let frei = liste.filter(s => !benutzt.has(spNorm(s)) && !eben.has(spNorm(s)));
+    if (!frei.length) frei = liste.filter(s => !eben.has(spNorm(s)));   // alle schon gepostet: wieder von vorn
+    if (!frei.length) frei = liste;
+    const s = frei[Math.floor(Math.random() * frei.length)];
+    if (E) E.spZuletzt = [...(E.spZuletzt || []).slice(-40), s];
+    return s;
+  }
+  async function spruecheSenden(body) {
+    const r = await E.umg.igApi('POST', '/api/sprueche', body);
+    E.umg.stand().sprueche = { eigene: r.eigene || [], benutzt: r.benutzt || [] };
+    return r;
+  }
+  async function spruecheBenutzt(v) {   // beim Einplanen: Sprüche aus der Liste, die im Post stehen, gelten als gepostet
+    try {
+      const alle = new Map([...Object.values(SPRUECHE).flat(), ...spEigene()].map(s => [spNorm(s), s]));
+      const drin = [...new Set((v.seiten || []).flatMap(s => s.elemente || []).filter(e => e.typ === 'text').map(e => alle.get(spNorm(e.inhalt))).filter(Boolean))];
+      if (drin.length) await spruecheSenden({ benutzt: drin });
+    } catch (e) { /* nur die Merkliste */ }
+  }
+  const spruchWahl = () => `<select data-v="spthema" title="Thema für 🎲">${SPRUCH_THEMEN.map(([k, n]) => `<option value="${k}" ${(E.spThema || 'alle') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  function spruchPanel() {
+    const st = E.umg.stand().sprueche || {}, eigene = st.eigene || [], benutzt = st.benutzt || [];
+    const anzahl = Object.values(SPRUECHE).reduce((a, l) => a + l.length, 0) + eigene.length;
+    return `<div class="ki-dim">${anzahl} Sprüche in ${Object.keys(SPRUECHE).length} Themen${eigene.length ? `, davon ${eigene.length} eigene` : ''}. Text anklicken → „🎲 Spruch“. Schon gepostete kommen nicht nochmal dran${benutzt.length ? ` (bisher ${benutzt.length})` : ''}.</div>
+      <div class="ki-reihe kv-spneu"><input type="text" data-v="spneu" maxlength="80" placeholder="Eigenen Spruch eintippen"><button type="button" class="btn btn-ghost ki-k" data-v="spplus"><span>＋ Dazu</span></button></div>
+      ${eigene.length ? `<div class="kv-splist">${eigene.map((s, i) => `<span>${esc(s)}<button type="button" data-v="spweg" data-wert="${i}" title="Löschen">✕</button></span>`).join('')}</div>` : ''}
+      ${benutzt.length ? '<div class="ki-knoepfe"><button type="button" class="btn btn-ghost ki-k" data-v="spfrei"><span>↺ Gepostete wieder freigeben</span></button></div>' : ''}`;
+  }
+  // 🎲 Text unter dem Post: größter Text der 1. Seite (sonst ein Spruch) + Frage an die Leute + Twitch
+  const FRAGEN = ['Was sagt ihr dazu? 👇', 'Wie hättet ihr das gelöst? Schreibt es in die Kommentare 👇', 'Team Angriff oder Team Verteidigung? 👇',
+    'Schon mal so etwas erlebt? 😅', 'Folgt für mehr Simracing 🏎', 'Speichern und nachher nochmal anschauen 🔁', 'Markiert euren Rennpartner 👇',
+    'Welche Strecke soll als Nächstes kommen? 👇', 'Wer ist beim nächsten Rennen dabei? 🙋', 'Daumen hoch, wenn ihr Vollgas mögt 👍'];
+  const EMOJI = ['🏁', '🔥', '🏎', '💥', '⚡', '🚀'];
+  function textVorschlag(v) {
+    const r = l => l[Math.floor(Math.random() * l.length)];
+    const s0 = (v.seiten && v.seiten[0]) || v, alle = new Map([...Object.values(SPRUECHE).flat(), ...spEigene()].map(s => [spNorm(s), s]));
+    const texte = (s0.elemente || []).filter(e => e.typ === 'text' && e.an !== false && String(e.inhalt || '').trim() && !/\{\w+\}/.test(e.inhalt)).sort((a, b) => (b.groesse || 0) - (a.groesse || 0));
+    const haupt = texte.length ? (alle.get(spNorm(texte[0].inhalt)) || String(texte[0].inhalt).trim()) : spruchZiehen(E.spThema || 'alle');
+    return `${haupt} ${r(EMOJI)}\n\n${r(FRAGEN)}\n\n🔴 Live auf Twitch: twitch.tv/kreids888\n#kreids888`;
+  }
+
+  // ═══ NEU 14.12.2026: ✨ Looks mit 1 Klick (Hintergrund + alle Texte der offenen Seite) ═══
+  const STIL = { effekt: 'kein', verlauf: false, rand: '#000000', randB: 0, box: 'kein', schraeg: false, schatten: false, gross: true, drehung: 0, abstand: 0, leucht: 1 };
+  const LOOK_ANIM = { flackern: 1, glitch: 1 };   // Bewegungen, die ein Look mitbringt (ein anderer Look nimmt sie wieder weg)
+  const KLOOKS = [
+    { id: 'neon', name: 'Neon Night', thema: 'stream', hg: { farbe: '#05020c', farbe2: '#1d0638', overlay: 'lichter' },
+      titel: { schrift: 'tiltneon', effekt: 'neonroehre', farbe: '#ff2bd6', leucht: 1.2, anim: 'flackern', abstand: 2 },
+      text: { schrift: 'tiltneon', effekt: 'neonumriss', farbe: '#22d3ee', leucht: 0.9, abstand: 2 } },
+    { id: 'retro', name: 'Retro 80s', thema: 'rennen', hg: { farbe: '#0d0221', farbe2: '#6a0d83', overlay: 'synthwave' },
+      titel: { schrift: 'kaushan', effekt: 'chrom', gross: false, drehung: -6 },
+      text: { schrift: 'pressstart', effekt: 'neon', farbe: '#ffd400', leucht: 0.6, abstand: 4 } },
+    { id: 'gold', name: 'Gold-Sieger', thema: 'sieg', hg: { farbe: '#0b0b0d', farbe2: '#2b2100', overlay: 'vignette' },
+      titel: { schrift: 'anton', effekt: 'gold' },
+      text: { schrift: 'michroma', farbe: '#f3e3b0', schatten: true, abstand: 10 } },
+    { id: 'cyber', name: 'Cyber-Glitch', thema: 'training', hg: { farbe: '#020409', farbe2: '#00252e', overlay: 'scanlines' },
+      titel: { schrift: 'rubikglitch', effekt: 'glitch', farbe: '#eafffb', anim: 'glitch' },
+      text: { schrift: 'pressstart', effekt: 'neon', farbe: '#22d3ee', leucht: 0.6 } },
+    { id: 'feuer', name: 'Feuer', thema: 'rennen', hg: { farbe: '#0a0403', farbe2: '#3d0b00', overlay: 'rauschen' },
+      titel: { schrift: 'fasterone', effekt: 'feuer', leucht: 1.1 },
+      text: { schrift: 'oswald', gewicht: 700, farbe: '#ffd7a8', schatten: true, abstand: 3 } },
+    { id: 'graffiti', name: 'Graffiti', thema: 'pech', hg: { farbe: '#2b2b2e', farbe2: '#0f0f10', overlay: 'rauschen' },
+      titel: { schrift: 'sedgwick', effekt: '3d', farbe: '#ffd400', rand: '#111111', randB: 6, drehung: -5 },
+      text: { schrift: 'marker', farbe: '#ffffff', rand: '#111111', randB: 3, schatten: true } },
+    { id: 'racing', name: 'Racing Rot', thema: 'rennen', hg: { farbe: '#0a0b0e', farbe2: '', overlay: 'karbon', streifen: true, streifenFarbe: '#e11324' },
+      titel: { schrift: 'exo2', gewicht: 900, farbe: '#ffffff', box: 'schraeg', boxFarbe: '#e11324', boxAlpha: 1, schraeg: true },
+      text: { schrift: 'michroma', farbe: '#ffffff', schatten: true, abstand: 6 } },
+    { id: 'arcade', name: '8-Bit Arcade', thema: 'stream', hg: { farbe: '#000000', farbe2: '#0b0030', overlay: 'raster' },
+      titel: { schrift: 'pressstart', effekt: '3d', farbe: '#ffd400', rand: '#ff2bd6' },
+      text: { schrift: 'pressstart', effekt: 'neon', farbe: '#22d3ee', leucht: 0.5 } }
+  ];
+  function zufallsLook() {
+    const r = l => l[Math.floor(Math.random() * l.length)];
+    const [a, b, h1, h2] = r([['#ff2bd6', '#22d3ee', '#07030f', '#1d0638'], ['#ffd400', '#ff3d00', '#0a0403', '#2a0a00'], ['#22c55e', '#eaffea', '#010a04', '#052e16'],
+      ['#38bdf8', '#f472b6', '#020617', '#1e1b4b'], ['#ffffff', '#e11324', '#0a0b0e', '#1a0004'], ['#f5c518', '#ffffff', '#0b0b0d', '#2b2100'], ['#a78bfa', '#facc15', '#0c0414', '#2e1065']]);
+    const schrift = r(['monoton', 'tiltneon', 'fasterone', 'audiowide', 'bangers', 'sedgwick', 'rubikglitch', 'kaushan', 'bungeeshade', 'anton', 'racing', 'russo', 'blackops', 'exo2', 'marker']);
+    const effekt = r(['neonroehre', 'neonumriss', 'neon', 'chrom', 'gold', 'feuer', '3d', 'glitch', 'kein']);
+    return { id: 'zufall', name: 'Zufall', thema: r(Object.keys(SPRUECHE)), hg: { farbe: h1, farbe2: h2, overlay: r(['lichter', 'synthwave', 'scanlines', 'vignette', 'rauschen', 'raster', 'karbon', 'kein']) },
+      titel: { schrift, effekt, farbe: a, rand: b, schatten: effekt === 'kein', gross: !SCHREIBSCHRIFT[schrift], drehung: r([0, 0, 0, -5, 4]) },
+      text: { schrift: r(['michroma', 'chakra', 'oswald', 'barlow', 'pressstart', 'audiowide']), effekt: r(['kein', 'neon']), farbe: b, leucht: 0.6, schatten: true } };
+  }
+  function lookAnwenden(L) {
+    if (!L || !E.v) return;
+    E.lookZurueck = { v: E.v, seite: E.seite, hg: kopie(E.v.hg), elemente: kopie(E.v.elemente) };
+    const hg = E.v.hg, H = HOEHE[E.v.format] || 1350;
+    if (!hg.quelle || hg.quelle === 'farbe' || hg.quelle === 'rennen') Object.assign(hg, { quelle: 'farbe', farbe: L.hg.farbe, farbe2: L.hg.farbe2 || '', overlay: L.hg.overlay || 'kein', dunkel: 0, verlauf: 'kein', streifen: !!L.hg.streifen, streifenFarbe: L.hg.streifenFarbe || '#e11324' });
+    else Object.assign(hg, { overlay: L.hg.overlay || 'kein', dunkel: Math.max(hg.dunkel || 0, 0.35) });   // eigenes Bild oder Video bleibt, nur dunkler
+    const texte = E.v.elemente.filter(e => e.typ === 'text').sort((a, b) => (b.groesse || 0) - (a.groesse || 0));
+    if (!texte.length) {   // leere Seite: Spruch + Name
+      const t1 = mit('text', { inhalt: spruchZiehen(L.thema) || 'Vollgas', x: B / 2, y: Math.round(H * 0.34), groesse: 150, ausrichtung: 'mitte', zeilen: 2, maxB: 960 });
+      const t2 = mit('text', { inhalt: 'KREIDS888', x: B / 2, y: Math.round(H * 0.64), groesse: 56, ausrichtung: 'mitte', maxB: 960 });
+      E.v.elemente.push(t1, t2); texte.push(t1, t2);
+    }
+    texte.forEach((e, i) => {
+      const { anim, gewicht, ...st } = i === 0 ? L.titel : L.text;
+      Object.assign(e, STIL, st);
+      e.gewicht = gewichtVon(e.schrift, gewicht || 900);
+      if (anim) { e.anim = anim; e.animStart = e.animStart || 0; } else if (LOOK_ANIM[e.anim]) e.anim = 'kein';
+      if (i === 0 && (!String(e.inhalt || '').trim() || /^(DEIN|NEUER) TEXT$/i.test(String(e.inhalt).trim()))) e.inhalt = spruchZiehen(L.thema) || e.inhalt;
+    });
+    E.sel = '';
+  }
+  function looksPanel() {
+    const zurueck = E.lookZurueck && E.lookZurueck.v === E.v && E.lookZurueck.seite === E.seite;
+    return `<div class="ki-panel"><h3>✨ Looks mit 1 Klick</h3>
+      <div class="kv-looks">${KLOOKS.map(l => `<button type="button" data-v="look" data-wert="${l.id}" title="${esc(l.name)}"><canvas data-lmini="${l.id}" width="120" height="150"></canvas><span>${esc(l.name)}${l.titel.anim ? ' 🎬' : ''}</span></button>`).join('')}
+        <button type="button" data-v="look" data-wert="zufall" class="kv-zufall" title="Jedes Mal ein anderer Look"><b>🎲</b><span>Zufalls-Design</span></button></div>
+      <div class="ki-dim">Gilt für die offene Seite: Hintergrund und alle Texte bekommen den Look. Steht noch kein Text drin, kommt ein Spruch rein. 🎬 = bewegt sich, der Post wird ein Video.</div>
+      ${zurueck ? '<div class="ki-knoepfe"><button type="button" class="btn btn-ghost ki-k" data-v="lookzurueck"><span>↶ Look zurück</span></button></div>' : ''}</div>`;
+  }
+  const LOOK_BILD = new Map();
+  async function lookMinis() {
+    for (const c of E.box.querySelectorAll('canvas[data-lmini]')) {
+      const L = KLOOKS.find(x => x.id === c.dataset.lmini); if (!L) continue;
+      if (!LOOK_BILD.has(L.id)) LOOK_BILD.set(L.id, (async () => {
+        const st = k => { const { anim, gewicht, ...s } = L[k]; return { ...STIL, ...s, gewicht: gewicht || 900 }; };
+        const v = { format: 'feed', hg: HG({ quelle: 'farbe', dunkel: 0, verlauf: 'kein', ...L.hg }), elemente: [
+          mit('text', { ...st('titel'), inhalt: L.titel.gross === false ? 'Vollgas' : 'VOLLGAS', x: B / 2, y: 430, groesse: 230, ausrichtung: 'mitte', maxB: 980 }),
+          mit('text', { ...st('text'), inhalt: 'KREIDS888', x: B / 2, y: 830, groesse: 80, ausrichtung: 'mitte', maxB: 980 })] };
+        const gross = document.createElement('canvas');
+        await zeichnen(gross, v, K_POST(), E.umg.stand().design, E.umg);
+        return gross;
+      })().catch(() => null));
+      const bildL = await LOOK_BILD.get(L.id);
+      if (bildL && c.isConnected) c.getContext('2d').drawImage(bildL, 0, 0, c.width, c.height);
+    }
+  }
+  // 🔤 Schriften-Galerie: jede Schrift mit dem eigenen Text als Probe, anklicken = nehmen
+  function schriftKacheln(el) {
+    const gruppen = [...SCHRIFT_GRUPPEN, ['Eigene', Object.keys(SCHRIFTEN).filter(k => k.startsWith('e_'))]].filter(([, l]) => l.length);
+    return gruppen.map(([n, l]) => `<div class="kv-sgruppe"><b>${esc(n)}</b><div>${l.filter(k => SCHRIFTEN[k]).map(k => `<button type="button" data-v="schriftw" data-wert="${esc(k)}" class="${el.schrift === k ? 'an' : ''}" title="${esc(SCHRIFTEN[k][3] || SCHRIFTEN[k][0])}"><canvas data-sprobe="${esc(k)}" width="300" height="72"></canvas><span>${esc(SCHRIFTEN[k][3] || SCHRIFTEN[k][0])}</span></button>`).join('')}</div></div>`).join('');
+  }
+  async function schriftProben() {
+    const el = elAkt(); if (!el || el.typ !== 'text') return;
+    let probe = fuellen(el.inhalt, werte(vorschauPost(), E.umg.stand().design)) || 'Kreids888';
+    if (el.gross !== false) probe = gross(probe);
+    probe = probe.length > 16 ? probe.slice(0, 15) + '…' : probe;
+    for (const c of E.box.querySelectorAll('canvas[data-sprobe]')) {
+      const k = c.dataset.sprobe, s = SCHRIFTEN[k]; if (!s) continue;
+      const w = s[2][s[2].length - 1];
+      try { await schriftLaden(k, w); } catch (e) { /* Probe ohne die Schrift */ }
+      if (!c.isConnected) return;
+      const g = c.getContext('2d'); g.fillStyle = '#0d0e12'; g.fillRect(0, 0, c.width, c.height);
+      let size = 46; g.font = font(k, w, size);
+      while (size > 12 && g.measureText(probe).width > c.width - 20) { size -= 2; g.font = font(k, w, size); }
+      g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.fillText(probe, 10, c.height / 2 + 2);
+    }
   }
   function schriftPanel() {
     const l = E.umg.stand().schriften || [];
@@ -1131,7 +1442,7 @@
   // Alle Startpunkte als Bilder: leer, meine Vorschläge, alle Social-Designs
   function starter(key) {
     const fmt = E.neuFormat || 'story';
-    if (key === 'leer' && istK()) return { name: 'Neuer Post', format: fmt, fuer: [], hg: HG({ quelle: 'farbe', dunkel: 0, verlauf: 'kein' }), elemente: [mit('text', { inhalt: 'DEIN TEXT', x: 80, y: fmt === 'story' ? 700 : 600, groesse: 140, schrift: 'anton', gewicht: 400 })] };
+    if (key === 'leer' && istK()) return { name: 'Neuer Post', format: fmt, fuer: [], hg: HG({ quelle: 'farbe', dunkel: 0, verlauf: 'kein' }), elemente: [mit('text', { inhalt: spruchZiehen('alle') || 'DEIN TEXT', x: 80, y: fmt === 'story' ? 700 : 600, groesse: 140, schrift: 'anton', gewicht: 400 })] };
     if (key === 'leer') return { name: 'Neue Vorlage', format: fmt, fuer: [], hg: HG({}), elemente: [mit('text', { inhalt: '{strecke}', x: 80, y: fmt === 'story' ? 700 : 760, groesse: 140, schrift: 'anton', gewicht: 400 })] };
     if (key.startsWith('m:')) { const x = (E.umg.stand().vorlagen || []).find(y => y.id === key.slice(2)); const n = kopie(x || { name: 'Vorlage', format: fmt, hg: HG({}), elemente: [] }); delete n.id; n.elemente.forEach(e => { e.id = neueId(); }); return n; }
     if (key.startsWith('v')) { const n = kopie(VORSCHLAEGE[+key.slice(1)]); delete n.gruppe; n.elemente.forEach(e => { e.id = neueId(); }); return n; }
@@ -1187,18 +1498,20 @@
             ${regler('v.dauer', `Video-Länge: ${klemm(v.dauer || 8, 2, MAX_SEK)} Sek. (nur mit Animation oder Video)`, v.dauer || 8, 2, MAX_SEK, 1)}
             <div class="ki-dim">${istVideo(v, vorschauPost(), E.umg) ? '🎬 Diese Vorlage geht als <b>Video</b> raus (Story-Video bzw. Reel, TikTok-Video).' : '🖼 Diese Vorlage geht als Bild raus.'}</div>
           </div>`}
+          ${istK() ? looksPanel() : ''}
           <div class="ki-panel"><h3>Ebenen</h3>
             <div class="kt-ebenen">${[...v.elemente].reverse().map(e => `<div class="kt-ebene${e.id === E.sel ? ' an' : ''}" data-v="waehle" data-id="${esc(e.id)}">
               <input type="checkbox" data-sichtbar="${esc(e.id)}" ${e.an !== false ? 'checked' : ''} title="ein/aus"><span>${esc(ebenenName(e))}</span>
               <button type="button" data-v="hoch" data-id="${esc(e.id)}" title="nach vorne">▲</button><button type="button" data-v="runter" data-id="${esc(e.id)}" title="nach hinten">▼</button></div>`).join('')}</div>
             <div class="ki-knoepfe"><button class="btn btn-ghost ki-k" data-v="plus" data-typ="text"><span>+ Text</span></button><button class="btn btn-ghost ki-k" data-v="plus" data-typ="bild"><span>+ Bild</span></button><button class="btn btn-ghost ki-k" data-v="plus" data-typ="form"><span>+ Form</span></button>${v.format === 'story' ? '<button class="btn btn-ghost ki-k" data-v="plus" data-typ="termine"><span>+ Termine</span></button>' : ''}</div>
             <div class="kv-bausteine"><span class="ki-dim">✨ Animation dazu:</span>${[['ampel', '🚦 Startampel'], ['alarm', '🚨 Alarm'], ['strecke', '🏎 Strecke'], ['flagge', '🏁 Zielflagge'], ['countdown', '3-2-1 GO'], ['blitz', '⚡ Blitz'], ['speed', '💨 Speed']].map(([k, n]) => `<button type="button" data-v="plusanim" data-art="${k}">${n}</button>`).join('')}</div>
-            <div class="ki-dim">Leuchten, Glitch, Umriss, 3D: Text anklicken → „Effekt“. Bewegung: Ebene anklicken → „🎬 Bewegung“.</div>
+            <div class="ki-dim">Neon-Röhre, Chrom, Gold, Feuer, Glitch, 3D: Text anklicken → „Effekt“. Bewegung: Ebene anklicken → „🎬 Bewegung“.</div>
           </div>
           <div class="ki-panel"><h3>${esc(elAkt() ? ebenenName(elAkt()) : 'Eigenschaften')}</h3>${eigenschaften(elAkt())}</div>
           <div class="ki-panel"><h3>Hintergrund</h3>${hgPanel(v.hg)}</div>
           <div class="ki-panel"><h3>🖼 Eigene Bilder${istK() ? ' und Logos' : ''}</h3>${ablagePanel()}</div>
           <div class="ki-panel"><h3>🔤 Eigene Schriften</h3>${schriftPanel()}</div>
+          ${istK() ? `<div class="ki-panel"><h3>💬 Sprüche</h3>${spruchPanel()}</div>` : ''}
           <div class="ki-panel"><h3>🎬 Eigene Videos</h3>${videoPanel()}</div>
         </div>
       </div>` : `<p class="hint">${istK() ? 'Post oben anklicken oder „＋ Neuer Post“.' : 'Vorlage oben anklicken oder neu anlegen.'}</p>`}
@@ -1211,6 +1524,8 @@
     }
     neuZeichnen();
     minis(); sMinis(); if (E.neuOffen) nMinis();
+    if (E.galerie) schriftProben();
+    if (istK()) lookMinis();
   }
   function serien() {
     const s = new Set();
@@ -1230,27 +1545,36 @@
   function eigenschaften(el) {
     if (!el) return '<div class="ki-dim">Im Bild etwas anklicken.</div>';
     const fa = (f, name) => `<div class="ki-fg"><label>${esc(name)}</label><input type="color" data-f="${f}" value="${esc(el[f] || '#ffffff')}"></div>`;
-    const ch = (f, name) => `<label class="chk"><input type="checkbox" data-f="${f}" ${el[f] ? 'checked' : ''}> ${esc(name)}</label>`;
+    const ch = (f, name, std) => `<label class="chk"><input type="checkbox" data-f="${f}" ${(el[f] ?? std) ? 'checked' : ''}> ${esc(name)}</label>`;
     const sel = (f, name, liste) => `<div class="ki-fg"><label>${esc(name)}</label><select data-f="${f}">${liste.map(([w, n]) => `<option value="${esc(w)}" ${String(el[f]) === String(w) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
-    const schriftWahl = (f) => `<div class="ki-fg"><label>Schrift</label><select data-f="${f}">${Object.entries(SCHRIFTEN).map(([k, s]) => `<option value="${k}" ${el[f] === k ? 'selected' : ''} style="font-family:'K888V ${esc(s[0])}'">${esc(s[3] || s[0])}${s[3] ? ' (eigene)' : ''}</option>`).join('')}</select></div>`;
-    const bewegung = `<div class="kv-anim"><div class="ki-reihe">${sel('anim', '🎬 Bewegung', [['kein', 'Keine'], ['einblenden', 'Einblenden'], ['links', 'Von links rein'], ['rechts', 'Von rechts rein'], ['unten', 'Von unten rein'], ['oben', 'Von oben rein'], ['aufpoppen', 'Aufpoppen'], ['zoom', 'Reinzoomen'], ['puls', 'Pulsieren'], ['blinken', 'Blinken'], ['wackeln', 'Wackeln'], ['glitch', 'Glitch']])}</div>
-      ${el.anim && el.anim !== 'kein' ? regler('animStart', `Start nach ${(el.animStart || 0).toFixed(1)} Sek.`, el.animStart || 0, 0, 12, 0.1) + (['puls', 'blinken', 'wackeln', 'glitch'].includes(el.anim) ? '' : regler('animDauer', `Dauer ${(el.animDauer || 0.6).toFixed(1)} Sek.`, el.animDauer || 0.6, 0.1, 3, 0.1)) : ''}</div>`;
+    const schriftWahl = (f) => {   // NEU 14.12.2026: in Gruppen, eigene Schriften unten
+      const opt = k => SCHRIFTEN[k] ? `<option value="${esc(k)}" ${el[f] === k ? 'selected' : ''}>${esc(SCHRIFTEN[k][3] || SCHRIFTEN[k][0])}</option>` : '';
+      const eigene = Object.keys(SCHRIFTEN).filter(k => k.startsWith('e_'));
+      return `<div class="ki-fg"><label>Schrift</label><select data-f="${f}">${SCHRIFT_GRUPPEN.map(([n, l]) => `<optgroup label="${esc(n)}">${l.map(opt).join('')}</optgroup>`).join('')}${eigene.length ? `<optgroup label="Eigene">${eigene.map(opt).join('')}</optgroup>` : ''}</select></div>`;
+    };
+    const bewegung = `<div class="kv-anim"><div class="ki-reihe">${sel('anim', '🎬 Bewegung', [['kein', 'Keine'], ['einblenden', 'Einblenden'], ['links', 'Von links rein'], ['rechts', 'Von rechts rein'], ['unten', 'Von unten rein'], ['oben', 'Von oben rein'], ['aufpoppen', 'Aufpoppen'], ['zoom', 'Reinzoomen'], ['puls', 'Pulsieren'], ['blinken', 'Blinken'], ['wackeln', 'Wackeln'], ['glitch', 'Glitch'], ['flackern', '💡 Neon-Flackern']])}</div>
+      ${el.anim && el.anim !== 'kein' ? regler('animStart', `Start nach ${(el.animStart || 0).toFixed(1)} Sek.`, el.animStart || 0, 0, 12, 0.1) + (['puls', 'blinken', 'wackeln', 'glitch', 'flackern'].includes(el.anim) ? '' : regler('animDauer', `Dauer ${(el.animDauer || 0.6).toFixed(1)} Sek.`, el.animDauer || 0.6, 0.1, 3, 0.1)) : ''}</div>`;
     const loeschen = `${bewegung}<div class="ki-knoepfe"><button class="btn btn-ghost ki-k" data-v="dup"><span>⧉ Doppeln</span></button><button class="btn btn-ghost ki-k" data-v="weg"><span>✕ Ebene löschen</span></button></div>`;
     if (el.typ === 'text') return `
       <div class="ki-fg"><label>Text</label><input type="text" data-f="inhalt" value="${esc(el.inhalt)}"></div>
+      <div class="kv-spruch">${spruchWahl()}<button type="button" class="btn btn-ghost ki-k" data-v="spruch"><span>🎲 Spruch</span></button><button type="button" class="btn btn-ghost ki-k" data-v="spmerken" title="Diesen Text als eigenen Spruch merken"><span>＋ Merken</span></button></div>
       ${istK() ? '' : `<div class="kv-plh">${PLATZHALTER.split(' ').map(x => `<button type="button" data-v="plh" data-wert="${x}">${x}</button>`).join('')}</div>`}
       <div class="ki-reihe">${schriftWahl('schrift')}${sel('gewicht', 'Dicke', schriftVon(el.schrift)[2].map(w => [w, { 400: 'Normal', 500: 'Mittel', 600: 'Halbfett', 700: 'Fett', 800: 'Extrafett', 900: 'Black' }[w] || w]))}</div>
+      <div class="ki-knoepfe"><button type="button" class="btn btn-ghost ki-k" data-v="sgalerie"><span>🔤 ${E.galerie ? 'Schriften zuklappen' : 'Alle Schriften ansehen'}</span></button></div>
+      ${E.galerie ? `<div class="kv-sgal2">${schriftKacheln(el)}</div>` : ''}
       ${regler('groesse', 'Größe', el.groesse, 14, 480, 1)}
       ${regler('maxB', 'Max. Breite', el.maxB, 120, 1080, 10)}
       ${regler('abstand', 'Buchstaben-Abstand', el.abstand, -5, 40, 1)}
       ${regler('drehung', 'Drehen', el.drehung, -90, 90, 1)}
-      ${sel('effekt', 'Effekt', [['kein', 'Keiner'], ['neon', 'Neon-Leuchten'], ['glitch', 'Glitch (Farbversatz)'], ['umriss', 'Nur Umriss'], ['3d', '3D-Schatten (Rand-Farbe)']])}
+      ${sel('effekt', 'Effekt', [['kein', 'Keiner'], ['neon', 'Neon-Leuchten'], ['neonroehre', '💡 Neon-Röhre'], ['neonumriss', '💡 Neon-Umriss'], ['chrom', '🪞 Chrom'], ['gold', '🏆 Gold'], ['feuer', '🔥 Feuer'], ['glitch', 'Glitch (Farbversatz)'], ['umriss', 'Nur Umriss'], ['3d', '3D-Schatten (Rand-Farbe)']])}
+      ${LEUCHT_FX[el.effekt] ? regler('leucht', `Leuchtstärke ${Math.round((el.leucht ?? 1) * 100)} %`, el.leucht ?? 1, 0.2, 2.5, 0.05) : ''}
+      ${['chrom', 'gold', 'feuer'].includes(el.effekt) ? '<div class="ki-dim">Chrom, Gold und Feuer haben eigene Farben (Farbe und Verlauf gelten hier nicht).</div>' : ''}
       <div class="ki-reihe">${sel('ausrichtung', 'Ausrichtung', [['links', 'Links'], ['mitte', 'Mitte'], ['rechts', 'Rechts']])}${sel('zeilen', 'Zeilen', [[1, '1'], [2, 'bis 2']])}${fa('farbe', 'Farbe')}</div>
       <div class="ki-reihe">${ch('verlauf', 'Farbverlauf')}${el.verlauf ? fa('farbe2', 'bis Farbe') : ''}</div>
       <div class="ki-reihe">${fa('rand', 'Rand')}${regler('randB', 'Rand-Dicke', el.randB, 0, 30, 1)}</div>
       <div class="ki-reihe">${sel('box', 'Hintergrund', [['kein', 'Kein'], ['box', 'Box'], ['schraeg', 'Schräg'], ['band', 'Band (ganze Breite)']])}${el.box !== 'kein' ? fa('boxFarbe', 'Farbe') : ''}</div>
       ${el.box !== 'kein' ? regler('boxAlpha', 'Deckkraft', el.boxAlpha ?? 1, 0.1, 1, 0.05) : ''}
-      <div class="ki-reihe">${ch('schraeg', 'Schräg')}${ch('schatten', 'Schatten')}${ch('gross', 'GROSS')}</div>${loeschen}`;
+      <div class="ki-reihe">${ch('schraeg', 'Schräg')}${ch('schatten', 'Schatten')}${ch('gross', 'GROSS', true)}</div>${loeschen}`;
     if (el.typ === 'bild') {
       const gal = (liste, url) => `<div class="kt-gal">${liste.map(([d, n]) => `<button type="button" data-v="bild" data-wert="${esc(d)}" class="${el.datei === d ? 'an' : ''}" title="${esc(n)}"><img src="${esc(url(d))}" alt="${esc(n)}" loading="lazy"></button>`).join('')}</div>`;
       const ab = E.umg.stand().ablage || [];
@@ -1291,7 +1615,7 @@
     const ab = E.umg.stand().ablage || [];
     const kreids = hg.quelle === 'kreids';
     const vids = E.umg.stand().videos || [];
-    const ueber = `<div class="ki-fg"><label>Darüber</label><select data-f="hg.overlay">${[['kein', 'Nichts'], ['scanlines', 'TV-Linien'], ['raster', 'Punkt-Raster'], ['vignette', 'Dunkle Ecken'], ['rauschen', 'Filmkorn'], ['karbon', 'Karbon-Muster']].map(([k, n]) => `<option value="${k}" ${(hg.overlay || 'kein') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+    const ueber = `<div class="ki-fg"><label>Darüber</label><select data-f="hg.overlay">${[['kein', 'Nichts'], ['scanlines', 'TV-Linien'], ['raster', 'Punkt-Raster'], ['vignette', 'Dunkle Ecken'], ['rauschen', 'Filmkorn'], ['karbon', 'Karbon-Muster'], ['synthwave', '🌅 Retro-Sonne + Neon-Gitter'], ['lichter', '✨ Neon-Lichter']].map(([k, n]) => `<option value="${k}" ${(hg.overlay || 'kein') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
     const ovs = window.K888_OVERLAYS || [];
     if (hg.quelle === 'social' && !ovs.length) overlaysLaden().then(() => aufbauen()).catch(() => {});
     const sozial = hg.quelle === 'social' ? `
@@ -1444,6 +1768,7 @@
     const typ = t.dataset.typ;
     if (t.dataset.v === 'schrifthoch' && ev.type === 'change') return schriftHochladen(t);
     if (!E.v) return;
+    if (t.dataset.v === 'spthema' && ev.type === 'change') { E.spThema = t.value; return; }
     if (t.dataset.v === 'post' && ev.type === 'change') { E.postId = t.value; return neuZeichnen(); }
     if (t.dataset.v === 'abhoch' && ev.type === 'change') return hochladen(t);
     if (t.dataset.v === 'vidhoch' && ev.type === 'change') return videoHochladen(t);
@@ -1467,7 +1792,8 @@
     const e = elAkt(); if (!e) return;
     if (f === 'gewicht' || f === 'zeilen') wert = parseInt(wert, 10);
     e[f] = wert;
-    if (f === 'schrift') e.gewicht = gewichtVon(wert, e.gewicht || 900);
+    if (f === 'schrift') { e.gewicht = gewichtVon(wert, e.gewicht || 900); if (SCHREIBSCHRIFT[wert]) e.gross = false; }
+    if (t.type === 'range' && f === 'leucht') { const l = t.closest('.ki-fg').querySelector('label'); if (l) l.textContent = `Leuchtstärke ${Math.round(wert * 100)} %`; }
     if (t.type === 'range' && ['animStart', 'animDauer', 'tempo'].includes(f)) { const l = t.closest('.ki-fg').querySelector('label'); if (l) l.textContent = f === 'tempo' ? `Tempo ×${wert.toFixed(1)}` : f === 'animStart' ? `Start nach ${wert.toFixed(1)} Sek.` : `Dauer ${wert.toFixed(1)} Sek.`; }
     geaendert(ev.type === 'change' && ['verlauf', 'box', 'quelle', 'art', 'schrift', 'anim', 'effekt'].includes(f));
   }
@@ -1566,6 +1892,21 @@
         if (m.video) dl(m.video, name + '.mp4'); else m.bilder.forEach((x, i) => dl(x, `${name}${m.bilder.length > 1 ? '-' + (i + 1) : ''}.jpg`));
       });
     }
+    // NEU 14.12.2026: 🎲 Sprüche, 🔤 Schriften-Galerie, ✨ Looks, 🎲 Text
+    if (v === 'spruch') { const e = elAkt(); if (!e) return; const s = spruchZiehen(E.spThema || 'alle'); if (!s) return E.umg.meldung('In diesem Thema gibt es noch keine Sprüche.', 1); e.inhalt = s; return geaendert(true); }
+    if (v === 'spmerken') return knopf(async () => {
+      const e = elAkt(), s = e && String(e.inhalt || '').trim();
+      if (!s || /\{\w+\}/.test(s)) throw new Error('Erst einen Text ohne Platzhalter eintippen.');
+      await spruecheSenden({ neu: s }); E.umg.meldung('Als eigener Spruch gemerkt.'); aufbauen();
+    });
+    if (v === 'sgalerie') { E.galerie = !E.galerie; return aufbauen(); }
+    if (v === 'schriftw') { const e = elAkt(); if (!e || !SCHRIFTEN[b.dataset.wert]) return; e.schrift = b.dataset.wert; e.gewicht = gewichtVon(e.schrift, e.gewicht || 900); if (SCHREIBSCHRIFT[e.schrift]) e.gross = false; return geaendert(true); }
+    if (v === 'look') { const L = b.dataset.wert === 'zufall' ? zufallsLook() : KLOOKS.find(x => x.id === b.dataset.wert); if (!L) return; lookAnwenden(L); return geaendert(true); }
+    if (v === 'lookzurueck') { const z = E.lookZurueck; if (!z || z.v !== E.v || z.seite !== E.seite) return; E.v.hg = z.hg; E.v.elemente = z.elemente; E.lookZurueck = null; E.sel = ''; return geaendert(true); }
+    if (v === 'spplus') return knopf(async () => { const i = E.box.querySelector('[data-v="spneu"]'), s = i && i.value.trim(); if (!s) throw new Error('Erst einen Spruch eintippen.'); await spruecheSenden({ neu: s }); E.umg.meldung('Spruch dazu.'); aufbauen(); });
+    if (v === 'spweg') return knopf(async () => { const l = [...((E.umg.stand().sprueche || {}).eigene || [])], i = +b.dataset.wert; if (!l[i] || !confirm(`„${l[i]}“ löschen?`)) return; l.splice(i, 1); await spruecheSenden({ eigene: l }); aufbauen(); });
+    if (v === 'spfrei') return knopf(async () => { if (!confirm('Alle schon geposteten Sprüche wieder freigeben? Dann können sie wieder drankommen.')) return; await spruecheSenden({ freigeben: true }); aufbauen(); });
+    if (v === 'ktext') { E.v.text = textVorschlag(E.v); return geaendert(true); }
     if (v === 'hoch' || v === 'runter') {
       const l = E.v.elemente, i = l.findIndex(e => e.id === id), j = v === 'hoch' ? i + 1 : i - 1;
       if (i < 0 || j < 0 || j >= l.length) return;
@@ -1774,7 +2115,24 @@
 #instaApp .kv-schriften .kv-ab span{color:#fff}
 #instaApp .kv-schriften .kv-ab button{right:6px;top:8px}
 #instaApp .kv-posten{margin-top:14px}
-#instaApp .kv-posten textarea{width:100%;box-sizing:border-box}`;
+#instaApp .kv-posten textarea{width:100%;box-sizing:border-box}
+#instaApp .kv-spruch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+#instaApp .kv-spruch select{width:auto;max-width:190px}
+#instaApp .kv-sgal2{max-height:430px;overflow:auto;margin:6px 0 10px;border:1px solid var(--line);padding:8px;background:#08090c}
+#instaApp .kv-sgruppe b{display:block;font-size:12px;color:var(--steel);margin:6px 0 4px}
+#instaApp .kv-sgruppe>div{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#instaApp .kv-sgruppe button{display:flex;flex-direction:column;gap:2px;padding:3px;background:#0d0e12;border:2px solid var(--line);color:var(--steel);cursor:pointer;font-size:11px;text-align:left}
+#instaApp .kv-sgruppe button.an{border-color:var(--red);color:#fff}#instaApp .kv-sgruppe button:hover{border-color:#fff}
+#instaApp .kv-sgruppe canvas{width:100%;height:auto;display:block}
+#instaApp .kv-looks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+#instaApp .kv-looks button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;background:#0b0c10;border:2px solid var(--line);color:#fff;cursor:pointer;font-size:11px}
+#instaApp .kv-looks button:hover{border-color:var(--red)}#instaApp .kv-looks canvas{width:100%;height:auto;background:#000;display:block}
+#instaApp .kv-looks .kv-zufall{justify-content:center;background:linear-gradient(135deg,#1d0638,#05020c 55%,#2b2100)}
+#instaApp .kv-looks .kv-zufall b{font-size:42px;line-height:1.2}
+#instaApp .kv-spneu input{flex:1 1 180px}
+#instaApp .kv-splist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#instaApp .kv-splist span{display:inline-flex;align-items:center;gap:6px;background:#14161d;border:1px solid var(--line);padding:4px 4px 4px 8px;font-size:12px;color:#fff}
+#instaApp .kv-splist button{background:#0b0c10;border:1px solid var(--line);color:#fff;cursor:pointer;width:22px;height:22px;padding:0}`;
   document.head.appendChild(css);
 
   window.K888Vorlagen = { editor, zuteilung, zeichnen, bildFuer, videoFuer, istVideo, VORSCHLAEGE, SCHRIFTEN, formatVon, ARTEN, schriftenSetzen };
