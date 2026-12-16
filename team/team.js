@@ -28,6 +28,7 @@
     activity: I('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
     people: I('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/>'),
     heart: I('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+    livery: I('<path d="M4 20l3-1 10.5-10.5-2-2L5 17z"/><path d="M14 5l2-2 5 5-2 2z"/><path d="M3 14c2-1 3 0 3 2"/>'),   // NEU (16.12.2026): Livery-Editor
     target: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
     brush: I('<path d="M20 3 9.5 13.5M14 4l6 6"/><path d="M9.5 13.5c-2.5-.5-4.5 1-5 3.5-.3 1.6-1 2.5-2 3 3 .8 6.5.3 8-1.5 1.3-1.6 1-3.8-1-5z"/>'),
     gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
@@ -64,6 +65,7 @@
     garage61: { title: "Garage 61", desc: "Team-Bestenliste und Bestzeit-Posts direkt in Discord.", live: true },
     links:    { title: "Links", desc: "Wichtige Links fürs Team.", live: true },
     stint:    { title: "Stintplaner", desc: "Stints, Sprit und Fahrer für Endurance-Rennen planen.", live: true },
+    livery:   { title: "Livery-Editor", desc: "iRacing-Lackierungen bauen: Verläufe, Teile umfärben, Logos – Datei direkt für iRacing.", live: true },   // NEU (16.12.2026)
   };
   const SESSION = { 1: "Training", 2: "Quali", 3: "Rennen" };
 
@@ -578,7 +580,8 @@
     const gast = !!ME.gast;   // 🎟 Gastfahrer (Verwaltung → Team & Zugang → Zugang → Gast-Rollen)
     if (gast && !(id === "stint" || id.startsWith("stint/") || id === "spotting" || id.startsWith("spotting/"))) { id = "stint"; history.replaceState(null, "", "#stint"); }
     MAIN_IN = null;
-    const tools = Object.keys(PANELS).filter(p => ME.panels[p] && p !== "garage61" && p !== "links" && p !== "stint");
+    const tools = Object.keys(PANELS).filter(p => ME.panels[p] && p !== "garage61" && p !== "links" && p !== "stint" && p !== "livery");
+    const livery = !!(ME.panels.livery || ME.isAdmin);   // NEU (16.12.2026): Livery-Editor – Zugang über Panels, Admins immer
     const link = (hid, icon, label) => `<a class="td-link${id === hid || (hid && id.startsWith(hid + "/")) ? " on" : ""}" href="#${hid}">${ICONS[icon]}<span>${esc(label)}</span></a>`;
     const training = (ME.panels.garage61 ? link("garage61", "garage61", "Garage 61") : "") + tools.map(p => link(p, p, PANELS[p].title)).join("");
 
@@ -590,7 +593,7 @@
             <div class="td-nav-h">Rennen</div>
             ${ME.panels.stint ? `<div class="td-evnav" id="td-evnav">${evNavHtml(id)}</div>` : link("abwesend", "clock", "Abwesenheiten")}
             ${training && !gast ? `<div class="td-nav-h">Training</div>${training}` : ""}
-            ${gast ? "" : `<div class="td-nav-h">Team</div>${SECTIONS.map(s => link(s.id, s.icon, s.label)).join("")}${ME.panels.links ? link("links", "link", "Links") : ""}`}
+            ${gast ? "" : `<div class="td-nav-h">Team</div>${SECTIONS.map(s => link(s.id, s.icon, s.label)).join("")}${ME.panels.links ? link("links", "link", "Links") : ""}${livery ? link("livery", "livery", "Livery-Editor") : ""}`}
             ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<div class="td-nav-h">Kreids</div>${link("streamkalender", "calendar", "Streamkalender")}${link("instagram", "insta", "Instagram")}` : ""}
           </nav>
         </aside>
@@ -620,6 +623,8 @@
       return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn });
     if ((id === "stint" || id.startsWith("stint/")) && ME.panels.stint && window.F2FStint)
       return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(6));
+    if (id === "livery" && livery && window.F2FLivery)   // NEU (16.12.2026)
+      return window.F2FLivery.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME });
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
       return window.F2FSpotting.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(9));
     if (Object.hasOwn(PANELS, id) && ME.panels[id]) return renderSoon(PANELS[id].title, id, PANELS[id].desc);
