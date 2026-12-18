@@ -117,10 +117,28 @@
     const avgPace = mitPace.length ? mitPace.reduce((a, d) => a + d.pace, 0) / mitPace.length : 0;
     const avgFuel = mitSprit.length ? mitSprit.reduce((a, d) => a + d.fuel, 0) / mitSprit.length : 0;
     const uidVonG61 = (sl) => (car.drivers.find(d => d.g61 && d.g61 === sl) || {}).uid || "";
-    const fahrerFuer = (i) => {
+    // GEÄNDERT (18.12.2026): Stints ohne festen Fahrer wählen selbst – nach Verfügbarkeit, max. Stints, Doppelstint-Wunsch, gleichmäßig
+    const autoWahl = {};
+    const fahrerFuer = (i, tStart) => {
       const a = car.stints[i];
       if (a && drv[a.d]) return a.d;
-      return car.drivers.length ? car.drivers[i % car.drivers.length].uid : "";
+      if (!car.drivers.length) return "";
+      if (autoWahl[i] !== undefined) return autoWahl[i];
+      const ts = Number.isFinite(tStart) ? tStart : carStart(car);
+      const zahl = {};
+      rows.forEach(x => { if (x.uid) zahl[x.uid] = (zahl[x.uid] || 0) + 1; });
+      const vor = rows[rows.length - 1];
+      let best = car.drivers[i % car.drivers.length].uid, bs = -Infinity;
+      for (const d of car.drivers) {
+        const w = werte(d.uid), dauerMs = Math.max(1, maxRunden(w.fuel)) * w.pace * 1000;
+        const v = verfuegbar(d.uid, ts, ts + dauerMs), wu = wunschVon(d.uid), n = zahl[d.uid] || 0;
+        let sc = v === 2 ? 100 : v === 1 ? 40 : v === -1 ? 10 : -1000;
+        if (wu.max && n >= wu.max) sc -= 500;
+        if (vor && vor.uid === d.uid) sc -= wu.doppel === false ? 400 : wu.doppel === true ? 0 : 25;
+        sc -= n * 15;
+        if (sc > bs) { bs = sc; best = d.uid; }
+      }
+      return (autoWahl[i] = best);
     };
     const werte = (uid) => { const d = drv[uid] || {}; return { pace: d.pace > 0 ? d.pace : avgPace, fuel: d.fuel > 0 ? d.fuel : avgFuel }; };
     const maxRunden = (fuel, liter) => fuel > 0 ? Math.max(1, Math.floor(((liter ?? P.tank) - P.reserve) / fuel)) : 0;
@@ -158,19 +176,19 @@
       }
       if (rows.length && !laufend) {
         const letzte = rows[rows.length - 1];
-        const n = werte(fahrerFuer(rows.length));
-        letzte.pit = boxStopp(rows.length - 1, letzte.uid, fahrerFuer(rows.length), maxRunden(n.fuel) * n.fuel + P.reserve, letzte.fuel);
+        const n = werte(fahrerFuer(rows.length, letzte.bis));
+        letzte.pit = boxStopp(rows.length - 1, letzte.uid, fahrerFuer(rows.length, letzte.bis), maxRunden(n.fuel) * n.fuel + P.reserve, letzte.fuel);
         t = letzte.bis + letzte.pit.total * 1000;
       }
     } else if (car.stops && car.stops.length) {
       // von Hand eingetragene Boxenstopps: Uhrzeit = Boxenausfahrt, Runde = Gesamtrunde beim Stopp
       quelle = "hand";
-      let vorLap = 0, vorT = carStart(car), vorUid = fahrerFuer(0), tankStart = P.tank;
+      let vorLap = 0, vorT = carStart(car), vorUid = fahrerFuer(0, carStart(car)), tankStart = P.tank;
       for (const s of car.stops) {
         const laps = Math.max(0, s.lap - vorLap);
         const w = werte(vorUid);
         const verbr = laps * w.fuel;
-        const naechster = s.u || fahrerFuer(rows.length + 1);
+        const naechster = s.u || fahrerFuer(rows.length + 1, s.at);
         rows.push({ i: rows.length, uid: vorUid, name: memberName(vorUid), von: vorT, bis: s.at, laps, pace: laps ? Math.max(0, (s.at - vorT) / 1000 / laps) : w.pace, fuel: verbr, real: "hand",
           pit: { hand: true, rein: s.fuel, reifen: s.reifen, wechsel: naechster !== vorUid, total: 0 } });
         rest -= laps;
@@ -185,7 +203,7 @@
       if (ende !== null && t >= ende && !laufend) break;
       if (ende === null && rest <= 0) break;
       const i = rows.length;
-      let uid = erster && ersterFahrer ? ersterFahrer : fahrerFuer(i), w = werte(uid);
+      let uid = erster && ersterFahrer ? ersterFahrer : fahrerFuer(i, t), w = werte(uid);
       const a = car.stints[i] || {};
       const max = maxRunden(w.fuel, erster ? tankJetzt : P.tank);
       let laps = a.laps > 0 ? Math.min(a.laps, max) : max;
@@ -212,10 +230,10 @@
       rest -= row.laps;
       const fertig = ende !== null ? row.bis >= ende : rest <= 0;
       if (fertig) { row.letzter = true; break; }
-      const uidN = fahrerFuer(i + 1), wn = werte(uidN);
+      const tNach = row.bis + (P.lane + (P.tank / P.rate)) * 1000;
+      const uidN = fahrerFuer(i + 1, tNach), wn = werte(uidN);
       const an = car.stints[i + 1] || {};
       let lapsN = an.laps > 0 ? Math.min(an.laps, maxRunden(wn.fuel)) : maxRunden(wn.fuel);
-      const tNach = row.bis + (P.lane + (P.tank / P.rate)) * 1000;
       if (ende !== null) lapsN = Math.min(lapsN, Math.max(1, Math.ceil((ende - tNach) / 1000 / wn.pace)));
       else lapsN = Math.min(lapsN, rest);
       row.pit = boxStopp(i, uid, uidN, lapsN * wn.fuel + P.reserve, row.fuel);
@@ -255,12 +273,20 @@
     }
     return a._q;
   }
+  // NEU (18.12.2026): eingetragene Abwesenheiten zählen als „kann nicht“, wo der Fahrer selbst nichts eingetragen hat
+  function absenzenVon(uid) { return (ABS || []).filter(a => a.uid === uid); }
+  function avWert(a, abw, t) {
+    const v = a ? a[t] : undefined;
+    if (v !== undefined || !abw.length) return v;
+    const m = t + Q / 2;
+    return abw.some(x => m >= x.von && m < x.bis) ? 0 : undefined;
+  }
   // schlechteste Verfügbarkeit im Zeitraum: 2 ja, 1 vielleicht, 0 nein, -1 nichts eingetragen
   function verfuegbar(uid, von, bis) {
-    const a = slotsVon(uid);
-    if (!a) return -1;
+    const a = slotsVon(uid), abw = absenzenVon(uid);
+    if (!a && !abw.length) return -1;
     let schlecht = 3, offen = false;
-    for (const t of viertel(von, bis)) { const v = a[t]; if (v === undefined) offen = true; else schlecht = Math.min(schlecht, v); }
+    for (const t of viertel(von, bis)) { const v = avWert(a, abw, t); if (v === undefined) offen = true; else schlecht = Math.min(schlecht, v); }
     if (schlecht === 0) return 0;
     if (offen) return schlecht === 3 ? -1 : 1;
     return schlecht === 3 ? -1 : schlecht;
@@ -303,30 +329,10 @@
     rows.forEach((x, i) => { const v = rows[i - 1]; if (v && x.uid && v.uid === x.uid && !x.real && wunschVon(x.uid).doppel === false) out.push(memberName(x.uid) + ": Stint " + (v.i + 1) + "+" + (x.i + 1) + " hintereinander, will keinen Doppelstint"); });
     return out;
   }
-  // Fahrer automatisch verteilen: Verfügbarkeit, max. Stints, Doppelstint-Wunsch, gleichmäßig
-  function autoVerteilen(c) {
-    c.stints = (c.stints || []).map(x => ({ ...x, d: "" }));
-    for (let i = 0; i < 300; i++) {
-      const r = rechne(c, null);
-      if (r.fehler.length || i >= r.rows.length) break;
-      const row = r.rows[i];
-      if (row.real) continue;
-      const zahl = {};
-      r.rows.slice(0, i).forEach(x => { if (x.uid) zahl[x.uid] = (zahl[x.uid] || 0) + 1; });
-      const vor = r.rows[i - 1];
-      let best = null, bs = -Infinity;
-      for (const d of c.drivers) {
-        const v = verfuegbar(d.uid, row.von, row.bis), w = wunschVon(d.uid), n = zahl[d.uid] || 0;
-        let sc = v === 2 ? 100 : v === 1 ? 40 : v === -1 ? 10 : -1000;
-        if (w.max && n >= w.max) sc -= 500;
-        if (vor && vor.uid === d.uid) sc -= w.doppel === false ? 400 : w.doppel === true ? 0 : 25;
-        sc -= n * 15;
-        if (sc > bs) { bs = sc; best = d.uid; }
-      }
-      while (c.stints.length <= i) c.stints.push({ d: "", laps: 0, reifen: null });
-      c.stints[i].d = best || "";
-    }
-  }
+  // GEÄNDERT (18.12.2026): „Automatisch verteilen“ = feste Zuordnungen lösen. Jeder Stint wählt dann selbst
+  // (Verfügbarkeit, max. Stints, Doppelstint-Wunsch, gleichmäßig) und passt sich an, wenn jemand seine Zeit ändert.
+  function autoVerteilen(c) { c.stints = (c.stints || []).map(x => ({ ...x, d: "" })); }
+  const vonHand = (c) => (c.stints || []).some(x => x && x.d);
   // Status + Liste, was fehlt und bei wem
   function carStatus(c, r) {
     const was = [];
@@ -364,6 +370,9 @@
     if (mine !== alive) return;
     const teile = (sub || "").split("/").filter(Boolean);
     if (!teile.length) return renderListe(mine);
+    // NEU (18.12.2026): Abwesenheiten zählen im Plan als „kann nicht“
+    try { ABS = (await C.api("/abwesend")).list || []; } catch (e) { ABS = []; }
+    if (mine !== alive) return;
     if (teile[0] === "neu") { S.plan = null; return eventWizard(); }
     if (!(await ladePlan(teile[0], mine))) return;
     if (teile.length === 1) return renderEvent();
@@ -380,6 +389,7 @@
     S.key = car.key;
     renderCar();
     autoG61(S.draft);
+    planSync(S.draft);
   }
   async function ladePlan(id, mine) {
     let d;
@@ -507,7 +517,7 @@
   }
 
   // Gemeinsame Felder „Was wird gefahren?“ (Assistent + Bearbeiten)
-  function wasFelder(ev) {
+  function wasFelder(ev, ohneVorlauf) {
     const h = Math.floor(ev.dauerMin / 60), m = ev.dauerMin % 60;
     return `
       <div class="tm-row"><label for="ev-name">Eventname</label><input class="tm-input" id="ev-name" maxlength="80" placeholder="z. B. 6h Watkins Glen" value="${esc(ev.name)}"></div>
@@ -518,8 +528,8 @@
         ${ev.mode === "zeit"
           ? `<input class="tm-input sp-num" id="ev-h" type="number" min="0" max="48" value="${h}"><span>Std.</span><input class="tm-input sp-num" id="ev-m" type="number" min="0" max="59" step="5" value="${m}"><span>Min.</span>`
           : `<input class="tm-input sp-num" id="ev-runden" type="number" min="1" max="5000" value="${ev.runden}"><span>Runden</span>`}</div></div>
-      <div class="tm-row"><div class="lbl">Rennstart<small>Training + Quali davor, 0 = Rennen beginnt sofort</small></div>
-        <div class="sp-inline"><input class="tm-input sp-num" id="ev-vorlauf" type="number" min="0" max="600" step="5" value="${ev.vorlauf || 0}"><span>Min. nach Serverstart</span></div></div>`;
+      ${ohneVorlauf ? "" : `<div class="tm-row"><div class="lbl">Rennstart<small>Training + Quali davor, 0 = Rennen beginnt sofort</small></div>
+        <div class="sp-inline"><input class="tm-input sp-num" id="ev-vorlauf" type="number" min="0" max="600" step="5" value="${ev.vorlauf || 0}"><span>Min. nach Serverstart</span></div></div>`}`;
   }
   function wannFelder(ev) {
     if ((ev.slots || []).length) return `
@@ -560,89 +570,132 @@
     return true;
   }
 
-  // Neues Event: Assistent in 3 Schritten (Was? Wann? Teams?)
+  // NEU (18.12.2026): Neues Event auf EINER Seite – 1 Rennen (iRacing), 2 Teams (= Autos), 3 Fahrer, Ankündigung.
+  // Event und Autos werden mit einem Knopf zusammen angelegt.
   function eventWizard() {
-    // Standard-Notiz für neue Events (kann im Assistenten angepasst werden)
+    // Standard-Notiz für neue Events (kann hier angepasst werden)
     const STANDARD_NOTIZ = "Das nächste Event ist im Teamdashboard unter Rennen → Events angelegt! Schaut mal rein und meldet euch schon mal bei einem Fahrzeug an.\n\nDie Verfügbarkeit hat noch Zeit, die könnt ihr später in Ruhe eintragen. Der Bot erinnert euch rechtzeitig.\n\nKonstanz bis ins Ziel! 🏁";
-    const w = { schritt: 1, name: "", trackId: 0, trackName: "", mode: "zeit", dauerMin: 360, runden: 100, vorlauf: 0, notiz: STANDARD_NOTIZ, channel: "", von: datumWert(Date.now() + 7 * 864e5), bis: "", zeiten: ["14:00"], slots: [], teams: [], carId: 0, carName: "", starts: {}, ich: "" };
     const teams = META.teams || [];
+    const stdAuto = (META.teamCars || [])[0] || null;
+    const w = { name: "", trackId: 0, trackName: "", mode: "zeit", dauerMin: 360, runden: 100, vorlauf: 0, notiz: STANDARD_NOTIZ, channel: "", von: datumWert(Date.now() + 7 * 864e5), bis: "", zeiten: ["14:00"], slots: [],
+      teams: [], autos: {}, starts: {}, fahrer: {}, irOffen: !!window.F2FIracing, gewaehlt: false, irHinweis: "" };
     const startVon = (n) => w.starts[n] || startAnpassen(fromLocalInput(w.von + "T" + (w.zeiten[0] || "14:00")), w, true);
-    const zeichne = () => {
-      // Auswahl aus dem offiziellen iRacing-Zeitplan (iracing.js)
-      if (w.irOffen && window.F2FIracing) {
-        root.innerHTML = `
-          <a class="sp-back" href="#stint">← Alle Events</a>
-          <div class="sp-wz"><div class="tm-box"><h5>Rennen aus iRacing wählen</h5><div id="ir-box"></div></div></div>`;
-        return window.F2FIracing.zeige(root.querySelector("#ir-box"), {
-          C, tracks: META.tracks,
-          onZurueck: () => { w.irOffen = false; zeichne(); },
-          onPick: (ev) => { const { hinweis, slots, ...felder } = ev; Object.assign(w, felder); slotsSetzen(w, slots); w.irHinweis = hinweis; w.irOffen = false; w.schritt = 1; zeichne(); C.toast("Aus iRacing übernommen, bitte kurz prüfen", true); }
-        });
+    const basisStart = () => w.teams.length ? startVon(w.teams[0]) : (w.slots || []).length ? w.slots[0] : fromLocalInput(w.von + "T" + (w.zeiten[0] || "14:00"));
+    const autoVon = (n) => w.autos[n] || (stdAuto ? { id: stdAuto.id, name: stdAuto.name } : { id: 0, name: "" });
+    const v = (id) => root.querySelector("#" + id);
+    const lese = () => {
+      if (v("ev-name")) leseWas(w);
+      if (v("ev-von")) leseWann(w);
+      if (v("ev-chan")) w.channel = v("ev-chan").value;
+      if (v("ev-notiz")) w.notiz = v("ev-notiz").value;
+      $$(".sp-wz-team").forEach(box => {
+        const n = box.dataset.wt;
+        const t = leseStart(box, "wz" + teams.indexOf(n)); if (t) w.starts[n] = t;
+        const sel = box.querySelector("[data-wauto]");
+        if (sel) { const id = Number(sel.value) || 0; const f = (META.teamCars || []).find(x => x.id === id) || META.cars.find(x => x.id === id); w.autos[n] = f ? { id: f.id, name: f.name } : { id: 0, name: "" }; }
+      });
+      // Rennstart als Uhrzeit → Minuten nach Serveröffnung (gilt für alle Teams im gleichen Abstand)
+      const rs = v("wz-rs");
+      if (rs && /^\d{2}:\d{2}$/.test(rs.value)) {
+        const b = new Date(basisStart()), [hh, mm] = rs.value.split(":").map(Number);
+        let diff = hh * 60 + mm - (b.getHours() * 60 + b.getMinutes());
+        if (diff < 0) diff += 1440;
+        w.vorlauf = Math.min(600, diff);
       }
-      const titel = ["Was wird gefahren?", "Wann wird gefahren?"][w.schritt - 1];
-      const irHinweis = w.irHinweis ? `<div class="ir-hinweis">${esc(w.irHinweis)}</div>` : "";
-      let inhalt = "";
-      if (w.schritt === 1) inhalt = (window.F2FIracing ? `<div class="ir-start">${C.btn("🏁 Aus iRacing wählen", "red sm", 'id="wz-ir"')}<small>Offizielle Rennen und Special Events, täglich aktuell</small></div>` : "") + irHinweis + wasFelder(w) + `
-        <details class="sp-mehr"><summary>Mehr (Discord-Kanal, Notizen)</summary>
-          <div class="tm-row"><label for="ev-chan">Discord-Kanal</label><select class="tm-select" id="ev-chan"><option value="">Standard${stdKanal() ? " (# " + esc(stdKanal()) + ")" : ""}</option>${(META.channels || []).map(c => `<option value="${c.id}" ${c.id === w.channel ? "selected" : ""}># ${esc(c.name)}</option>`).join("")}</select></div>
-          <div class="tm-row"><label for="ev-notiz">Notizen</label><textarea class="tm-input" id="ev-notiz" rows="3" maxlength="1500" placeholder="z. B. Pflichtstopps, Regeln …">${esc(w.notiz)}</textarea></div>
-        </details>`;
-      if (w.schritt === 2) inhalt = irHinweis + wannFelder(w);
-      if (w.schritt === 3) inhalt = `
-        <div class="sp-f"><span>Teams antippen</span><div class="sp-teamwahl">${teams.map(n => `<button type="button" class="sp-teamchip ${w.teams.includes(n) ? "on" : ""}" data-team="${esc(n)}" style="--t1:${teamFarbe(n)[0]}"><i></i>${esc(n)}</button>`).join("") || '<span class="tm-muted">Keine Teams angelegt (Verwaltung → Team &amp; Zugang → Stintplaner).</span>'}</div></div>
-        ${w.teams.map(n => `<div class="sp-wz-team" data-wt="${esc(n)}"><b><i style="background:${teamFarbe(n)[0]}"></i>${esc(n)}</b><div class="sp-grid">${startFelder(startVon(n), "wz" + teams.indexOf(n), w)}</div>
-          <label class="sp-check"><input type="radio" name="wz-ich" value="${esc(n)}" ${w.ich === n ? "checked" : ""}> Ich fahre hier</label></div>`).join("")}
-        ${w.teams.length ? `<label class="sp-check"><input type="radio" name="wz-ich" value="" ${w.ich ? "" : "checked"}> Ich fahre selbst nicht mit</label>` : ""}`;
+    };
+    const zeichne = () => {
+      const iro = w.irOffen && window.F2FIracing;
+      const rennen = iro ? '<div id="ir-box"></div>' : `
+        ${window.F2FIracing ? `<div class="sp-wz-gew"><span>${w.gewaehlt ? "Aus dem iRacing-Kalender übernommen – bitte kurz prüfen." : "Eigenes Rennen ohne iRacing-Kalender."}</span>${C.btn(w.gewaehlt ? "Anderes Rennen wählen" : "Doch aus iRacing wählen", "sm", 'id="wz-ir"')}</div>` : ""}
+        ${w.irHinweis ? `<div class="ir-hinweis">${esc(w.irHinweis)}</div>` : ""}
+        ${wasFelder(w, true)}
+        <div class="sp-wz-wann">${wannFelder(w)}</div>`;
+      const rsBasis = basisStart();
+      const teamsHtml = `
+        <div class="sp-teamwahl">${teams.map(n => `<button type="button" class="sp-teamchip ${w.teams.includes(n) ? "on" : ""}" data-team="${esc(n)}" style="--t1:${teamFarbe(n)[0]}"><i></i>${esc(n)}</button>`).join("") || '<span class="tm-muted">Keine Teams eingestellt (Verwaltung → Team &amp; Zugang → Stintplaner).</span>'}</div>
+        ${w.teams.map(n => `<div class="sp-wz-team" data-wt="${esc(n)}">
+            <b><i style="background:${teamFarbe(n)[0]}"></i>${esc(n)}<em>Rennstart ${uhr(startVon(n) + (w.vorlauf || 0) * 60000)} Uhr</em></b>
+            <div class="sp-grid">
+              <label class="sp-f"><span>Auto<small>Teamfahrzeuge stehen oben</small></span>${autoAuswahl({ carId: autoVon(n).id, carName: autoVon(n).name }, 'data-wauto="1"')}</label>
+              ${startFelder(startVon(n), "wz" + teams.indexOf(n), w)}
+            </div></div>`).join("")}
+        <div class="sp-wz-rs"><label class="sp-f"><span>Rennstart<small>Server öffnet ${uhr(rsBasis)} Uhr${w.teams.length > 1 ? " (" + esc(w.teams[0]) + ")" : ""} – Training und Quali davor</small></span><input class="tm-input" type="time" id="wz-rs" value="${uhr(rsBasis + (w.vorlauf || 0) * 60000)}"></label>
+          ${w.teams.length > 1 ? '<small class="tm-muted">Gilt für alle Teams im gleichen Abstand zur Serveröffnung.</small>' : ""}</div>`;
+      const belegt = (uid, n) => w.teams.some(t => t !== n && (w.fahrer[t] || []).includes(uid));
+      const fahrerHtml = w.teams.length ? w.teams.map(n => `<div class="sp-wz-fz"><b>${esc(n)}</b><div class="sp-wz-chips">${META.members.filter(m => !belegt(m.id, n)).map(m => {
+          const on = (w.fahrer[n] || []).includes(m.id);
+          return `<button type="button" class="sp-chip2 ${on ? "on" : ""}" data-fz="${esc(n)}" data-uid="${esc(m.id)}">${on ? "✓ " : ""}${esc(m.name)}</button>`;
+        }).join("")}</div></div>`).join("") + '<p class="sp-kurz">Wer schon in einem Team ist, verschwindet beim anderen.</p>'
+        : '<p class="tm-muted">Erst oben ein Team antippen.</p>';
+      const fahrerZahl = w.teams.reduce((a, n) => a + (w.fahrer[n] || []).length, 0);
       root.innerHTML = `
         <a class="sp-back" href="#stint">← Alle Events</a>
-        <div class="sp-wz">
-          <div class="sp-wz-steps">${["Was?", "Wann?"].map((l, i) => `<div class="sp-wz-step ${w.schritt === i + 1 ? "on" : ""} ${w.schritt > i + 1 ? "done" : ""}"><span>${w.schritt > i + 1 ? "✓" : i + 1}</span>${l}</div>`).join('<i></i>')}</div>
-          <div class="tm-box"><h5>${titel}</h5>${inhalt}
-            <div class="sp-wz-nav">${w.schritt > 1 ? C.btn("← Zurück", "", 'id="wz-back"') : "<span></span>"}${w.schritt < 2 ? C.btn("Weiter →", "red", 'id="wz-next"') : C.btn("Event anlegen ✓", "red", 'id="wz-done"')}</div>
+        <div class="sp-wz3">
+          <div class="sp-wz3-h"><h3>Neues Event</h3><span>Alles auf einer Seite: drei Fragen, ein Knopf.</span></div>
+          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>1</span><h4>Welches Rennen?</h4><small>${iro ? "Aus dem iRacing-Kalender – Strecke, Länge und Zeitfenster kommen von selbst" : "Name, Strecke, Länge und Zeiten"}</small></div>${rennen}</section>
+          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>2</span><h4>Welche Teams fahren?</h4><small>Antippen – jedes Team ist ein Auto</small></div>${teamsHtml}</section>
+          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>3</span><h4>Wer fährt?</h4><small>Antippen – oder leer lassen, dann tragen sich die Fahrer selbst ein</small></div>${fahrerHtml}</section>
+          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span class="ic">${C.ICONS.discord}</span><h4>Ankündigung in Discord</h4><small>Beim Anlegen kündigt der Bot das Event in diesem Kanal an</small></div>
+            <div class="tm-row"><label for="ev-chan">Discord-Kanal</label><select class="tm-select" id="ev-chan"><option value="">Standard${stdKanal() ? " (# " + esc(stdKanal()) + ")" : ""}</option>${(META.channels || []).map(c => `<option value="${c.id}" ${c.id === w.channel ? "selected" : ""}># ${esc(c.name)}</option>`).join("")}</select></div>
+            <div class="tm-row"><label for="ev-notiz">Notiz<small>für die Ankündigung und die Event-Seite</small></label><textarea class="tm-input" id="ev-notiz" rows="4" maxlength="1500" placeholder="z. B. Pflichtstopps, Regeln …">${esc(w.notiz)}</textarea></div>
+          </section>
+          <div class="sp-wz3-fuss">
+            <span class="sp-wz3-sum"><b>${esc(w.name || "Noch kein Rennen gewählt")}</b><small>${w.teams.length} ${w.teams.length === 1 ? "Auto" : "Autos"} · ${fahrerZahl} Fahrer · danach tragen alle ihre Zeit ein, der Stintplan rechnet sich von selbst</small></span>
+            <a class="sp-back" href="#stint">Abbrechen</a>
+            <button type="button" class="sp-btn2 rot" id="wz-done"><b>Event anlegen</b><small>${w.teams.length ? "Autos werden gleich mit angelegt" : "Autos kannst du auch später anlegen"}</small></button>
           </div>
         </div>`;
-      const v = (id) => root.querySelector("#" + id);
-      const lese = () => {
-        if (w.schritt === 1) { leseWas(w); w.channel = v("ev-chan").value; w.notiz = v("ev-notiz").value; }
-        if (w.schritt === 2) leseWann(w);
-        if (w.schritt === 3) {
-          $$(".sp-wz-team").forEach(box => { const n = box.dataset.wt; const t = leseStart(box, "wz" + teams.indexOf(n)); if (t) w.starts[n] = t; });
-          const r = root.querySelector('input[name="wz-ich"]:checked'); w.ich = r ? r.value : "";
-        }
-      };
-      $$("#ev-mode [data-m]").forEach(b => b.onclick = () => { lese(); w.mode = b.dataset.m; zeichne(); });
+      // iRacing-Kalender direkt auf der Seite
+      if (iro) window.F2FIracing.zeige(v("ir-box"), {
+        C, tracks: META.tracks,
+        onZurueck: () => { lese(); w.irOffen = false; w.gewaehlt = false; zeichne(); },
+        onPick: (ev) => { lese(); const { hinweis, slots, ...felder } = ev; Object.assign(w, felder); slotsSetzen(w, slots); w.irHinweis = hinweis; w.irOffen = false; w.gewaehlt = true; w.starts = {}; zeichne(); C.toast("Aus iRacing übernommen, bitte kurz prüfen", true); }
+      });
       if (v("wz-ir")) v("wz-ir").onclick = () => { lese(); w.irOffen = true; zeichne(); };
+      $$("#ev-mode [data-m]").forEach(b => b.onclick = () => { lese(); w.mode = b.dataset.m; zeichne(); });
       if (v("ev-zadd")) v("ev-zadd").onclick = () => { lese(); if (zeitHinzu(w)) zeichne(); };
       $$("[data-zdel]").forEach(b => b.onclick = () => { lese(); w.zeiten.splice(Number(b.dataset.zdel), 1); zeichne(); });
-      $$("[data-sldel]").forEach(b => b.onclick = () => { const sl = [...w.slots]; sl.splice(Number(b.dataset.sldel), 1); slotsSetzen(w, sl); zeichne(); });
-      if (v("ev-slaus")) v("ev-slaus").onclick = () => { w.slots = []; zeichne(); };
-      $$(".sp-wz-team").forEach(box => bindStartFelder(box, "wz" + teams.indexOf(box.dataset.wt)));
+      $$("[data-sldel]").forEach(b => b.onclick = () => { lese(); const sl = [...w.slots]; sl.splice(Number(b.dataset.sldel), 1); slotsSetzen(w, sl); zeichne(); });
+      if (v("ev-slaus")) v("ev-slaus").onclick = () => { lese(); w.slots = []; zeichne(); };
+      $$(".sp-wz-team").forEach(box => {
+        bindStartFelder(box, "wz" + teams.indexOf(box.dataset.wt));
+        box.querySelectorAll("select,input").forEach(el => el.addEventListener("change", () => { lese(); zeichne(); }));
+      });
+      if (v("wz-rs")) v("wz-rs").onchange = () => { lese(); zeichne(); };
+      if (v("ev-von")) ["ev-von", "ev-bis"].forEach(id => { const el = v(id); if (el) el.onchange = () => { lese(); w.starts = {}; zeichne(); }; });
       $$("[data-team]").forEach(b => b.onclick = () => {
         lese();
         const n = b.dataset.team;
-        if (w.teams.includes(n)) w.teams = w.teams.filter(x => x !== n);
-        else if (w.teams.length >= 4) return C.toast("Maximal 4 Fahrzeuge");
-        else w.teams.push(n);
+        if (w.teams.includes(n)) { w.teams = w.teams.filter(x => x !== n); delete w.fahrer[n]; }
+        else if (w.teams.length >= 4) return C.toast("Maximal 4 Autos");
+        else {
+          w.teams.push(n);
+          // beim ersten Team fährst du selbst mit (abwählbar)
+          if (w.teams.length === 1 && !Object.values(w.fahrer).some(l => l.includes(C.ME.user.id))) w.fahrer[n] = [C.ME.user.id];
+        }
         zeichne();
       });
-      if (v("wz-back")) v("wz-back").onclick = () => { lese(); w.schritt--; zeichne(); };
-      if (v("wz-next")) v("wz-next").onclick = () => {
+      $$("[data-fz]").forEach(b => b.onclick = () => {
         lese();
-        if (w.schritt === 1 && !w.name.trim()) return C.toast("Bitte einen Eventnamen eintragen");
-        if (w.schritt === 2 && !w.von) return C.toast("Bitte den ersten Tag wählen");
-        if (w.schritt === 2 && !w.zeiten.length) return C.toast("Bitte mindestens eine Startzeit hinzufügen");
-        w.schritt++; zeichne();
-      };
-      if (v("wz-done")) v("wz-done").onclick = async () => {
+        const n = b.dataset.fz, uid = b.dataset.uid, l = w.fahrer[n] || (w.fahrer[n] = []);
+        if (l.includes(uid)) l.splice(l.indexOf(uid), 1);
+        else if (l.length >= 8) return C.toast("Maximal 8 Fahrer pro Auto");
+        else l.push(uid);
+        zeichne();
+      });
+      v("wz-done").onclick = async () => {
         lese();
-        if (!w.von) return C.toast("Bitte den ersten Tag wählen");
-        if (!w.zeiten.length) return C.toast("Bitte mindestens eine Startzeit hinzufügen");
+        if (!w.name.trim()) return C.toast("Bitte ein Rennen wählen oder einen Eventnamen eintragen");
+        if (!(w.slots || []).length && !w.von) return C.toast("Bitte den ersten Tag wählen");
+        if (!(w.slots || []).length && !w.zeiten.length) return C.toast("Bitte mindestens eine Startzeit hinzufügen");
         const b = v("wz-done"); b.disabled = true;
         try {
-          const ersterStart = w.teams.length ? Math.min(...w.teams.map(startVon)) : w.slots.length ? w.slots[0] : fromLocalInput(w.von + "T" + w.zeiten[0]);
+          const ersterStart = w.teams.length ? Math.min(...w.teams.map(startVon)) : basisStart();
           const r = await C.api("/stint/event", { method: "POST", body: { event: { name: w.name, trackId: w.trackId, trackName: w.trackName, mode: w.mode, dauerMin: w.dauerMin, runden: w.runden, vorlauf: w.vorlauf || 0, notiz: w.notiz, channel: w.channel, von: w.von, bis: w.bis || w.von, zeiten: w.zeiten, slots: w.slots, start: ersterStart } } });
           for (const n of w.teams) {
-            await C.api("/stint/car", { method: "POST", body: { id: r.id, car: { name: n, carId: w.carId, carName: w.carName, start: startVon(n), pit: { ...PIT_STD }, drivers: w.ich === n ? [{ uid: S.me || C.ME.user.id, name: C.ME.user.name, g61: g61Vorschlag(C.ME.user.id, C.ME.user.name), pace: 0, fuel: 0 }] : [], stints: [] } } }).catch(x => C.toast(n + ": " + x.message));
+            const a = autoVon(n);
+            const drivers = (w.fahrer[n] || []).map(uid => { const name = memberName(uid); return { uid, name, g61: g61Vorschlag(uid, name), pace: 0, fuel: 0 }; });
+            await C.api("/stint/car", { method: "POST", body: { id: r.id, car: { name: n, carId: a.id, carName: a.name, start: startVon(n), pit: { ...PIT_STD }, drivers, stints: [] } } }).catch(x => C.toast(n + ": " + x.message));
           }
           C.toast(r.info || "Event angelegt", !r.warn);
           if (r.warn) S.evHinweis = { id: r.id, txt: r.info };
@@ -809,21 +862,12 @@
     const modelle = [...new Set(p.cars.map(c => c.carName).filter(Boolean))];
     const laenge = p.mode === "runden" ? p.runden + " Runden" : dauer(p.dauerMin * 60000).replace(" 00 min", "").replace(" h", " Stunden");
     const istDrin = p.cars.find(c => c.drivers.some(d => d.uid === S.me));
-    const alleFahrer = [...new Set(p.cars.flatMap(c => c.drivers.map(d => d.uid)))];
-    const stat = { ja: 0, evtl: 0, nein: 0, fehlt: 0 };
-    p.cars.forEach(c => c.drivers.forEach(d => stat[fahrerAv(d.uid, c)]++));
-    const termine = [];
-    infos.forEach(({ c, r }) => {
-      termine.push({ t: carStart(c), a: "Rennstart", b: c.name });
-      r.rows.filter(x => !x.real && x.i > 0).forEach(x => termine.push({ t: x.von, a: "Stint " + (x.i + 1) + " · " + (x.name || "–"), b: c.name }));
-    });
-    const naechste = termine.filter(x => x.t > now - 60000).sort((a, b) => a.t - b.t).slice(0, 6);
     const status = now < p.start ? "Kommendes Event" : infos.some(x => istLive(x.c)) ? "Aktives Event" : "Vergangenes Event";
+    if (S.evTab !== "zeit") S.evTab = "autos";   // GEÄNDERT (18.12.2026): nur noch Fahrzeuge + Zeitplan, die Notiz steht direkt oben
 
     const karte = ({ c, r, st }) => {
       const nx = r.rows.find(x => x.von >= now - 60000 && !x.real) || null;
       const ich = c.drivers.some(d => d.uid === S.me);
-      // Kopfzeile (Team, Auto, Start, Status) und darunter drei Spalten: Fahrer · nächster Stint · offene Punkte
       const fahrer = c.drivers.map(d => { const a = fahrerAv(d.uid, c); return `<div class="sp-drvline ${d.uid === S.me ? "ich" : ""}">${ava(d.uid, 24)}<i class="sp-av-dot ${a}"></i><span>${esc(memberName(d.uid))}</span><em class="${a}">${AVTXT[a]}</em></div>`; }).join("") || '<div class="tm-muted">Noch niemand eingetragen</div>';
       const offen = st[2] && st[2].length;
       return `<div class="sp-vcard sp-vc2" data-open="${esc(c.key)}" tabindex="0" role="link" style="--team:${teamFarbe(c.name)[0]}">
@@ -852,6 +896,8 @@
         ${alle.map(x => `<tr class="${x.real ? "real " + x.real : ""}"><td>${tagUhr(x.von)}<small>bis ${uhr(x.bis)}</small></td><td><b>${esc(x.car.name)}</b></td><td>${x.i + 1}</td><td><div class="sp-fz">${x.uid ? `<span class="sp-dot ${VCOL[verfuegbar(x.uid, x.von, x.bis, x.car)] || ""}"></span>` : ""}${esc(x.name || "–")}</div></td><td>${x.laps}</td></tr>`).join("")}
       </tbody></table></div>`;
     };
+    // Knöpfe mit Erklärung: was passiert beim Klick
+    const knopf = (id, titel, unter, rot, attr = "") => `<button type="button" class="sp-btn2${rot ? " rot" : ""}" id="${id}" ${attr}><b>${esc(titel)}</b><small>${esc(unter)}</small></button>`;
     root.innerHTML = `
       <a class="sp-back" href="#stint">← Alle Events</a>
       <section class="sp-hero" style="--img:url('/team/bilder/f2f-cars.webp')">
@@ -864,45 +910,24 @@
             <span>${C.ICONS.flag}${laenge}</span>
             <span>${C.ICONS.pin}${esc(p.trackName || "Strecke offen")}</span>
             <span>${C.ICONS.car}${modelle.length ? esc(modelle.join(", ")) : "Fahrzeuge offen"}</span>
-            <span>${C.ICONS.file}${p.notiz ? esc(p.notiz.split("\n")[0].slice(0, 60)) + (p.notiz.length > 60 ? " …" : "") : "Keine besonderen Regeln"}</span>
           </div>
         </div>
         <div class="sp-hero-st"><b>Planungsstatus</b><span>${fertig} / ${p.cars.length} Fahrzeuge fertig</span><div class="sp-bar"><i style="width:${p.cars.length ? Math.round(fertig / p.cars.length * 100) : 0}%"></i></div></div>
       </section>
+      ${p.notiz ? `<div class="tm-box sp-notizbox"><h5>Notiz</h5><p class="sp-notiz">${esc(p.notiz)}</p></div>` : ""}
       ${S.evHinweis && S.evHinweis.id === p.id ? `<div class="sp-tasks"><div class="sp-task warn"><i class="sp-task-dot"></i><span>${esc(S.evHinweis.txt)}</span><button type="button" class="tm-btn sm" id="sp-ank2"><span>Nochmal posten</span></button><button type="button" class="sp-iconbtn" id="sp-hinweg" title="Ausblenden">✕</button></div></div>` : ""}
       ${evAufgaben(p, infos, istDrin)}
-      <div class="sp-ev">
-        <div class="sp-ev-main">
-          <div class="g6-tabs sp-tabs">${[["autos", "Fahrzeuge & Teams"], ["zeit", "Zeitplan"], ["notiz", "Notizen"]].map(([k, l]) => `<button type="button" data-evtab="${k}" class="${S.evTab === k ? "on" : ""}">${l}</button>`).join("")}</div>
-          <div id="sp-evbody">
-            ${S.evTab === "zeit" ? zeitplan() : S.evTab === "notiz"
-              ? `<div class="tm-box"><h5>Notizen</h5>${p.notiz ? `<p class="sp-notiz">${esc(p.notiz)}</p>` : '<p class="tm-muted">Keine Notizen.</p>'}<div class="tm-actions" style="margin-top:12px"><a class="tm-btn sm" href="#stint/${esc(p.id)}/bearbeiten"><span>Bearbeiten</span></a></div></div>`
-              : `<div class="sp-vhead"><h4>${C.ICONS.car} Fahrzeuge (${p.cars.length})</h4>${p.cars.length < 4 ? `<a class="tm-btn red sm" href="#stint/${esc(p.id)}/neu"><span>+ Fahrzeug anlegen</span></a>` : ""}</div>
-                 ${infos.length ? `<div class="sp-vlist">${infos.map(karte).join("")}</div>` : '<div class="tm-box"><p class="tm-muted">Noch kein Fahrzeug. Lege das erste an und wähle dein Team.</p></div>'}`}
-          </div>
-        </div>
-        <aside class="sp-ev-side">
-          <div class="tm-box sp-side"><h5>Event-Übersicht</h5>
-            <div class="sp-kv"><span>${C.ICONS.car}Fahrzeuge</span><b>${p.cars.length}</b></div>
-            <div class="sp-kv"><span>${C.ICONS.people}Fahrer gesamt</span><b>${alleFahrer.length}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot ja"></i>Verfügbar</span><b>${stat.ja}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot evtl"></i>Vielleicht</span><b>${stat.evtl}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot nein"></i>Nicht verfügbar</span><b>${stat.nein}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot fehlt"></i>Verfügbarkeit fehlt</span><b>${stat.fehlt}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot ja"></i>Plan vollständig</span><b>${fertig}</b></div>
-            <div class="sp-kv"><span><i class="sp-av-dot evtl"></i>In Arbeit / Angaben fehlen</span><b>${p.cars.length - fertig}</b></div>
-          </div>
-          <div class="tm-box sp-side"><h5>Schnellzugriff</h5>
-            ${istDrin ? `<a class="tm-btn red sm sp-full" href="#stint/${esc(p.id)}/${esc(istDrin.key)}"><span>Mein Fahrzeug: ${esc(istDrin.name)}</span></a>
-              <button type="button" class="tm-btn sm sp-full" id="sp-myav"><span>Meine Verfügbarkeit</span></button>` : `<p class="tm-muted">Du bist noch in keinem Fahrzeug. Öffne eins und klick auf „Mitfahren".</p>`}
-            <a class="tm-btn sm sp-full" href="#stint/${esc(p.id)}/bearbeiten"><span>Event bearbeiten</span></a>
-            <button type="button" class="tm-btn sm sp-full" id="sp-ank"><span>In Discord ankündigen</span></button>
-            ${p.cars.length ? `<button type="button" class="tm-btn sm sp-full" id="sp-post" ${META.channel || p.channel ? "" : 'disabled title="Kein Discord-Kanal eingestellt"'}><span>Plan in Discord posten</span></button><button type="button" class="tm-btn sm sp-full" id="sp-erinn"><span>Fehlende jetzt erinnern</span></button>` : ""}
-          </div>
-          <div class="tm-box sp-side"><h5>Nächste Termine</h5>
-            ${naechste.length ? naechste.map(x => `<div class="sp-term"><b>${tagUhr(x.t)}</b><span>${esc(x.a)} · ${esc(x.b)}</span></div>`).join("") : '<p class="tm-muted">Keine Termine.</p>'}
-          </div>
-        </aside>
+      <div class="sp-evakt">
+        ${istDrin ? `<a class="sp-btn2 rot" href="#stint/${esc(p.id)}/${esc(istDrin.key)}"><b>Mein Fahrzeug: ${esc(istDrin.name)}</b><small>Plan und deine Zeit</small></a>` : ""}
+        <a class="sp-btn2" href="#stint/${esc(p.id)}/bearbeiten"><b>Event bearbeiten</b><small>Name, Zeiten, Autos</small></a>
+        ${knopf("sp-ank", "In Discord ankündigen", "du siehst vorher, was rausgeht")}
+        ${p.cars.length ? knopf("sp-post", "Plan in Discord", "mit Vorschau", false, META.channel || p.channel ? "" : 'disabled title="Kein Discord-Kanal eingestellt"') + knopf("sp-erinn", "Fehlende erinnern", "du siehst vorher, wer gepingt wird") : ""}
+      </div>
+      <div class="g6-tabs sp-tabs">${[["autos", "Fahrzeuge (" + p.cars.length + ")"], ["zeit", "Zeitplan"]].map(([k, l]) => `<button type="button" data-evtab="${k}" class="${S.evTab === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div id="sp-evbody">
+        ${S.evTab === "zeit" ? zeitplan()
+          : `${p.cars.length < 4 ? `<div class="sp-vhead"><span></span><a class="sp-btn2" href="#stint/${esc(p.id)}/neu"><b>+ Fahrzeug anlegen</b><small>weiteres Team für dieses Event</small></a></div>` : ""}
+             ${infos.length ? `<div class="sp-vlist">${infos.map(karte).join("")}</div>` : '<div class="tm-box"><p class="tm-muted">Noch kein Fahrzeug. Lege das erste an und wähle dein Team.</p></div>'}`}
       </div>`;
     $$("[data-evtab]").forEach(b => b.onclick = () => { S.evTab = b.dataset.evtab; renderEvent(); });
     $$("[data-evtask]").forEach(b => b.onclick = () => { const [k, st] = b.dataset.evtask.split("|"); S.key = null; S.nextStep = st; location.hash = "stint/" + p.id + "/" + k; });
@@ -918,32 +943,53 @@
       try { const r = await C.api("/stint/join", { method: "POST", body: { id: p.id, key: b.dataset.join } }); C.toast(r.info, true); S.key = null; S.nextStep = "verf"; location.hash = "stint/" + p.id + "/" + b.dataset.join; }
       catch (x) { C.toast(x.message); b.disabled = false; }
     });
-    const myav = $("#sp-myav");
-    if (myav) myav.onclick = () => { S.nextStep = "verf"; S.key = null; location.hash = "stint/" + p.id + "/" + istDrin.key; };
-    const ankuend = async (b) => {
-      b.disabled = true;
-      try { const x = await C.api("/stint/ankuendigen", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); S.evHinweis = null; renderEvent(); }
-      catch (x) { S.evHinweis = { id: p.id, txt: x.message }; renderEvent(); }
-    };
-    const ank = $("#sp-ank"); if (ank) ank.onclick = () => ankuend(ank);
-    const ank2 = $("#sp-ank2"); if (ank2) ank2.onclick = () => ankuend(ank2);
+    const ank = $("#sp-ank"); if (ank) ank.onclick = () => ankuendigen(p, renderEvent);
+    const ank2 = $("#sp-ank2"); if (ank2) ank2.onclick = () => ankuendigen(p, renderEvent);
     const hw = $("#sp-hinweg"); if (hw) hw.onclick = () => { S.evHinweis = null; renderEvent(); };
-    const er = $("#sp-erinn");
-    if (er) er.onclick = async () => {
-      if (!confirm("Alle, bei denen noch Angaben fehlen, jetzt in Discord anpingen?")) return;
-      er.disabled = true;
-      try { const x = await C.api("/stint/erinnern", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); }
-      catch (x) { C.toast(x.message); }
-      er.disabled = false;
-    };
-    const po = $("#sp-post");
-    if (po) po.onclick = async () => {
-      po.disabled = true;
-      const cars = infos.map(({ c, r }) => ({ name: c.name + (c.carName ? " · " + c.carName : "") + " · Rennstart " + tagUhr(carStart(c)), lines: r.rows.map(s => `${s.i + 1}. ${uhr(s.von)} bis ${uhr(s.bis)} · ${s.name} · ${s.laps} Rd.`) }));
-      try { const x = await C.api("/stint/post", { method: "POST", body: { id: p.id, cars } }); C.toast(x.info, true); }
-      catch (x) { C.toast(x.message); }
-      po.disabled = false;
-    };
+    const er = $("#sp-erinn"); if (er) er.onclick = () => erinnern(p);
+    const po = $("#sp-post"); if (po) po.onclick = () => planPosten(p);
+  }
+
+  /* ---------------- Discord: jede Nachricht vorher ansehen (NEU 18.12.2026) ---------------- */
+  function kanalName() { const id = (S.plan && S.plan.channel) || META.channel; const k = (META.channels || []).find(c => c.id === id); return k ? k.name : ""; }
+  const dcNachricht = (html) => `<div class="sp-dc"><img src="/team/bilder/f2f-logo.webp" alt=""><div><b>F2F Bot</b><div class="sp-dc-txt">${html}</div></div></div>`;
+  function vorschauDialog(titel, inhalt, knopfText, senden) {
+    const alt = document.getElementById("sp-dlg"); if (alt) alt.remove();
+    const d = document.createElement("div");
+    d.id = "sp-dlg"; d.className = "sp-dlg";
+    d.innerHTML = `<div class="sp-dlg-in" role="dialog" aria-modal="true" aria-label="${esc(titel)}"><h4>${esc(titel)}</h4>${inhalt}
+      <div class="sp-dlg-akt"><button type="button" class="tm-btn" data-x="1"><span>Abbrechen</span></button><button type="button" class="tm-btn red" data-ok="1"><span>${esc(knopfText)}</span></button></div></div>`;
+    document.body.appendChild(d);
+    const taste = (e) => { if (e.key === "Escape") zu(); };
+    const zu = () => { d.remove(); document.removeEventListener("keydown", taste); };
+    document.addEventListener("keydown", taste);
+    d.onclick = (e) => { if (e.target === d || e.target.closest("[data-x]")) zu(); };
+    const ok = d.querySelector("[data-ok]");
+    ok.focus();
+    ok.onclick = async () => { ok.disabled = true; try { await senden(); zu(); } catch (x) { C.toast(x.message); ok.disabled = false; } };
+  }
+  // Plan posten: die Zeilen baut der Planer selbst – genau die gehen raus
+  function planPosten(p) {
+    const cars = p.cars.map(c => { const r = rechne(c, liveFuer(c)); return { name: c.name + (c.carName ? " · " + c.carName : "") + " · Rennstart " + tagUhr(carStart(c)), lines: r.rows.map(s => `${s.i + 1}. ${uhr(s.von)} bis ${uhr(s.bis)} · ${s.name} · ${s.laps} Rd.`) }; });
+    const k = kanalName();
+    vorschauDialog("Plan in Discord posten", `<p class="sp-kurz">${k ? "Kanal: # " + esc(k) + ". " : ""}Diese Zeilen gehen raus:</p>` + dcNachricht(cars.map(x => `<b>${esc(x.name)}</b><br>${x.lines.length ? x.lines.map(esc).join("<br>") : "Noch keine Stints"}`).join("<br><br>")),
+      "Jetzt posten", async () => { const x = await C.api("/stint/post", { method: "POST", body: { id: p.id, cars } }); C.toast(x.info, true); });
+  }
+  function ankuendigen(p, nachher) {
+    const k = kanalName();
+    vorschauDialog("Event in Discord ankündigen", `<p class="sp-kurz">Der Bot kündigt „${esc(p.name)}“${k ? " in # " + esc(k) : ""} an – mit den Event-Infos${p.notiz ? " und dieser Notiz" : ""}.</p>${p.notiz ? dcNachricht(esc(p.notiz).replace(/\n/g, "<br>")) : ""}`,
+      "Jetzt ankündigen", async () => { const x = await C.api("/stint/ankuendigen", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); S.evHinweis = null; if (nachher) nachher(); });
+  }
+  function erinnern(p) {
+    const l = [];
+    for (const c of p.cars) for (const d of c.drivers) {
+      const was = [];
+      if (fahrerAv(d.uid, c) === "fehlt") was.push("Zeit fehlt");
+      if (!(d.pace > 0 && d.fuel > 0)) was.push("Pace/Sprit fehlt");
+      if (was.length) l.push(memberName(d.uid) + " (" + c.name + "): " + was.join(", "));
+    }
+    vorschauDialog("Fehlende in Discord erinnern", `<p class="sp-kurz">Der Bot pingt alle an, bei denen noch Angaben fehlen. Laut Plan sind das:</p>${l.length ? `<ul class="sp-was">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="tm-muted">Niemand – es ist alles eingetragen.</p>'}`,
+      "Jetzt erinnern", async () => { const x = await C.api("/stint/erinnern", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); });
   }
 
   /* ================================================================
@@ -1010,9 +1056,9 @@
   }
 
   /* ================================================================
-     FAHRZEUG-SEITE: 1 Verfügbarkeit · 2 Fahrer & Werte · 3 Stintplan · 4 Live
+     FAHRZEUG-SEITE (GEÄNDERT 18.12.2026): eine Seite „Plan“ (Zeitstrahl + Stints),
+     „Werte“ nur bei Bedarf, „Live“ während des Rennens
      ================================================================ */
-  const STEPS = [["verf", "Verfügbarkeit"], ["werte", "Fahrer & Werte"], ["plan", "Stintplan"], ["live", "Live"]];
 
   // Was ist als Nächstes zu tun? (eigene Aufgaben zuerst, dann Hinweise zum Fahrzeug)
   function aufgaben(c, r) {
@@ -1025,7 +1071,7 @@
     }
     if (!c.carId) out.push({ t: "Fahrzeugmodell fehlt", b: "Wählen", a: "kopf" });
     const andere = c.drivers.filter(d => d.uid !== S.me && fahrerAv(d.uid, c) === "fehlt").map(d => memberName(d.uid));
-    if (andere.length) out.push({ t: "Warten auf Verfügbarkeit: " + andere.join(", ") });
+    if (andere.length) out.push({ t: "Warten auf Verfügbarkeit: " + andere.join(", "), b: "Erinnern", a: "erinnern" });
     const ohne = c.drivers.filter(d => d.uid !== S.me && !(d.pace > 0 && d.fuel > 0)).map(d => memberName(d.uid));
     if (ohne.length) out.push({ t: "Pace/Sprit fehlt: " + ohne.join(", "), b: "Ansehen", a: "werte" });
     if (r && !r.fehler.length) {
@@ -1078,10 +1124,10 @@
     $("#sp-tasks").innerHTML = tasks.length
       ? `<div class="sp-tasks">${tasks.map((t, i) => `<div class="sp-task ${t.ich ? "ich" : ""}"><i class="sp-task-dot ${t.ich ? "" : "info"}"></i><span>${esc(t.t)}</span>${t.b ? `<button type="button" class="tm-btn ${t.ich ? "red" : ""} sm" data-task="${i}"><span>${esc(t.b)} →</span></button>` : ""}</div>`).join("")}</div>`
       : `<div class="sp-tasks"><div class="sp-task ok"><i class="sp-task-dot ok"></i><span>Alles erledigt, der Plan steht.</span></div></div>`;
-    $("#sp-stepper").innerHTML = STEPS.map(([k, l], i) => {
-      const ok = { verf: c.drivers.length && c.drivers.every(d => fahrerAv(d.uid, c) !== "fehlt"), werte: c.drivers.length && c.drivers.every(d => d.pace > 0 && d.fuel > 0), plan: st[0] === "ok", live: r.quelle === "spot" || r.quelle === "g61" || r.quelle === "hand" }[k];
-      return `<button type="button" data-step="${k}" class="sp-stp ${S.step === k ? "on" : ""} ${ok ? "done" : ""}"><span class="sp-stp-n">${ok ? "✓" : i + 1}</span><span class="sp-stp-l">${l}</span></button>`;
-    }).join('<i class="sp-stp-line"></i>');
+    const live = istLive(c) || S.step === "live";
+    $("#sp-stepper").innerHTML = S.step === "werte"
+      ? `<button type="button" class="sp-zur" data-step="plan">← Zurück zum Plan</button>`
+      : live ? `<div class="g6-tabs sp-tabs">${[["live", "Live"], ["plan", "Plan"]].map(([k, l]) => `<button type="button" data-step="${k}" class="${S.step === k ? "on" : ""}">${l}</button>`).join("")}</div>` : "";
     // direkt bearbeiten: Team, Fahrzeug, Tag, Uhrzeit
     $("#ck-team").onchange = (e) => { c.name = e.target.value; dirty(); zeichneKopf(); };
     $("#ck-car").onchange = (e) => {
@@ -1101,10 +1147,12 @@
     $$("[data-task]").forEach(b => b.onclick = () => {
       const t = tasks[Number(b.dataset.task)];
       if (t.a === "join") return mitfahren(true, b);
-      if (t.a === "verteilen") { autoVerteilen(c); dirty(); S.step = "plan"; zeichneKopf(); zeigeStep(); C.toast("Fahrer neu verteilt", true); return; }
+      if (t.a === "verteilen") { autoVerteilen(c); dirty(); S.step = "plan"; zeichneKopf(); zeigeStep(); C.toast("Fahrer verteilen sich jetzt von selbst nach euren Zeiten", true); return; }
+      if (t.a === "erinnern") return erinnern(p);
       if (t.a === "kopf") { const s = $("#ck-car"); if (s) { s.focus(); s.classList.add("sp-blink"); } return; }
-      S.step = t.a; zeichneKopf(); zeigeStep();
-      const el = $("#sp-stepper"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (t.a === "verf") { S.step = "plan"; S.zuMir = true; } else if (t.a === "plan") { S.step = "plan"; S.zuListe = true; } else S.step = t.a;
+      zeichneKopf(); zeigeStep();
+      if (S.step === "werte") window.scrollTo({ top: 0, behavior: "smooth" });
     });
     $$("[data-step]").forEach(b => b.onclick = () => { S.step = b.dataset.step; zeichneKopf(); zeigeStep(); });
     const cdel = $("#sp-cdel");
@@ -1121,10 +1169,11 @@
     const body = $("#sp-body");
     if (!body) return;
     clearInterval(S.liveT);
-    if (S.step === "verf") return stepVerf(body);
+    if (S.step === "verf") { S.step = "plan"; S.zuMir = true; }
     if (S.step === "werte") return stepWerte(body);
-    if (S.step === "plan") return stepPlan(body);
     if (S.step === "live") return stepLive(body);
+    S.step = "plan";
+    return stepPlan(body);
   }
 
   // ---------- automatisch speichern ----------
@@ -1186,140 +1235,13 @@
     } catch (x) { C.toast(x.message); b.disabled = false; }
   }
 
-  /* ---------- Schritt 1: Verfügbarkeit (speichert bei jedem Tippen) ---------- */
-  let avT = null;
-  function stepVerf(body) {
-    const c = S.draft;
-    const ich = c.drivers.some(d => d.uid === S.me);
-    const meine = { ...(slotsVon(S.me) || {}) };
-    const wunsch = wunschVon(S.me);
-    const { stints, cols } = spalten(c);
-    const uids = c.drivers.map(d => d.uid);
-    if (ich) { uids.splice(uids.indexOf(S.me), 1); uids.unshift(S.me); }
-    if (S.avTool === undefined) S.avTool = 2;
-    const f = fenster(c);
-    const von0 = Math.floor(Math.min(f.von, cols.length ? cols[0].von : f.von) / Q) * Q;
-    const bis0 = Math.ceil(Math.max(f.bis, cols.length ? cols[cols.length - 1].bis : f.bis) / Q) * Q;
-    const span = Math.max(Q, bis0 - von0);
-    const pct = (t) => Math.max(0, Math.min(100, (t - von0) / span * 100));
-    const farbe = (uid) => FAHRER_FARBEN[Math.max(0, c.drivers.findIndex(d => d.uid === uid)) % FAHRER_FARBEN.length];
-
-    const schritt = span > 14 * 3600000 ? 2 * 3600000 : 3600000;
-    let ticks = "";
-    for (let t = Math.ceil(von0 / schritt) * schritt; t < bis0; t += schritt) ticks += `<span style="left:${pct(t)}%">${uhr(t)}</span>`;
-    const baender = (a) => {
-      const out = [];
-      let lauf = null;
-      for (let t = von0; t < bis0; t += Q) {
-        const v = a ? a[t] : undefined, k = v === undefined ? "x" : String(v);
-        if (lauf && lauf.k === k) lauf.bis = t + Q; else { if (lauf) out.push(lauf); lauf = { k, von: t, bis: t + Q }; }
-      }
-      if (lauf) out.push(lauf);
-      return out.filter(b => b.k !== "x").map(b => `<i class="sp-sw-av v${b.k}" style="left:${pct(b.von)}%;width:${pct(b.bis) - pct(b.von)}%"></i>`).join("");
-    };
-    // senkrechte Linien an den Stint-Grenzen, damit man sieht, wo welcher Stint liegt
-    const grenzen = stints ? cols.slice(1).map(col => `<i class="sp-av-grenze" style="left:${pct(col.von)}%"></i>`).join("") : "";
-    const stintZeile = stints ? `<div class="sp-sw-row sp-av-strow"><div class="sp-sw-name"><small>Stints</small></div><div class="sp-sw-lane">
-        ${cols.map((col, i) => `<button type="button" class="sp-av-st" ${ich ? `data-col="${i}"` : "disabled"} style="left:${pct(col.von)}%;width:${pct(col.bis) - pct(col.von)}%;--c:${col.d ? farbe(col.d) : "#555"}" title="${esc(col.kopf)} ${esc(col.zeit)}${col.d ? " · " + esc(memberName(col.d)) : ""}${ich ? " · anklicken = für diesen Stint eintragen" : ""}"><b>${i + 1}</b></button>`).join("")}</div></div>` : "";
-    const zeile = (uid) => {
-      const mein = uid === S.me;
-      const st = fahrerAv(uid, c), wt = wunschText(wunschVon(uid));
-      return `<div class="sp-sw-row ${mein ? "ich" : ""}" style="--c:${farbe(uid)}">
-        <div class="sp-sw-name">${ava(uid, 30)}<div><b>${esc(memberName(uid))}${mein ? " (du)" : ""}</b><small class="sp-av-st-${st}">${AVTXT[st]}${wt ? " · " + esc(wt) : ""}</small></div></div>
-        <div class="sp-sw-lane ${mein ? "mal" : ""}" ${mein ? 'id="sp-mal"' : ""}>${mein ? "" : baender(slotsVon(uid))}${grenzen}</div>
-      </div>`;
-    };
-    const PINSEL = [[2, "✓", "Kann"], [1, "?", "Vielleicht"], [0, "✕", "Kann nicht"], ["x", "⌫", "Löschen"]];
-    body.innerHTML = `
-      ${ich ? `<div class="sp-av-tools">
-          <div class="sp-av-pinsel" id="sp-pinsel">${PINSEL.map(([v, ic, l]) => `<button type="button" data-tool="${v}" class="p${v} ${String(S.avTool) === String(v) ? "on" : ""}"><i>${ic}</i>${l}</button>`).join("")}</div>
-          <span class="sp-av-tipp">Farbe wählen, dann über deine Zeile ziehen${stints ? " oder oben einen Stint antippen" : ""}. Speichert automatisch.</span>
-          <div class="sp-inline">${C.btn("Ich kann alles", "sm", 'id="sp-all2"')}${C.btn("Leeren", "sm", 'id="sp-all0"')}</div>
-        </div>
-        <div class="sp-wunsch">
-          <label class="sp-inl-f"><span>Wie viele Stints maximal?</span><select class="tm-select" id="sp-max"><option value="">egal</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${wunsch.max === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-          <div class="sp-inl-f"><span>Doppelstint?</span><div class="sp-seg" id="sp-doppel"><button type="button" data-d="ja" class="${wunsch.doppel === true ? "on" : ""}">Ja</button><button type="button" data-d="egal" class="${wunsch.doppel === null ? "on" : ""}">Egal</button><button type="button" data-d="nein" class="${wunsch.doppel === false ? "on" : ""}">Nein</button></div></div>
-        </div>` : ""}
-      ${uids.length ? `<div class="sp-sw sp-avw">
-          <div class="sp-sw-kopf"><div class="sp-sw-name"><small>Fahrer</small></div><div class="sp-sw-achse">${ticks}</div></div>
-          ${stintZeile}
-          ${uids.map(zeile).join("")}
-          <div class="sp-av-tip" id="sp-av-tip" hidden></div>
-          <div class="sp-sw-fuss"><span><i class="v2"></i>kann</span><span><i class="v1"></i>vielleicht</span><span><i class="v0"></i>kann nicht</span><span><i class="vx"></i>nichts eingetragen</span>
-            ${stints ? "<em>Die Nummern oben sind die geplanten Stints, Farbe = eingeplanter Fahrer</em>" : "<em>Sobald Rundenzeit und Sprit da sind, erscheinen hier die Stints</em>"}</div>
-        </div>` : '<div class="tm-box"><p class="tm-muted">Noch keine Fahrer in diesem Fahrzeug.</p></div>'}
-      <div id="sp-abs"></div>`;
-
-    const lane = $("#sp-mal");
-    const malen = () => { if (lane) lane.innerHTML = baender(meine) + grenzen + (Object.keys(meine).some(t => t >= von0 && t < bis0) ? "" : '<span class="sp-av-leer">Hier mit der Maus ziehen, um deine Zeit einzutragen</span>'); };
-    const setze = (von, bis, v) => { for (let t = Math.floor(von / Q) * Q; t < bis; t += Q) { if (v === "x") delete meine[t]; else meine[t] = v; } };
-    const speichern = () => {
-      speicherStatus("Speichert …", "laeuft");
-      clearTimeout(avT);
-      avT = setTimeout(async () => {
-        try {
-          await C.api("/stint/avail", { method: "POST", body: { id: S.id, slots: meine, v: 2, max: wunsch.max, doppel: wunsch.doppel } });
-          S.av[S.me] = { slots: { ...meine }, v: 2, max: wunsch.max, doppel: wunsch.doppel, at: Date.now() };
-          speicherStatus("✓ Gespeichert", "ok");
-          zeichneKopf();
-          const st = fahrerAv(S.me, c), sm = body.querySelector(".sp-sw-row.ich small"), wt = wunschText(wunsch);
-          if (sm) { sm.className = "sp-av-st-" + st; sm.textContent = AVTXT[st] + (wt ? " · " + wt : ""); }
-          if (window.F2FEvNav) window.F2FEvNav.refresh();
-        } catch (e) { speicherStatus("Nicht gespeichert", "err"); C.toast(e.message); }
-      }, 700);
-    };
-    if (!ich) { ladeAbsenzen(c); return; }
-
-    // Ziehen über die eigene Zeile: 15-Minuten-Raster, Vorschau beim Ziehen
-    const tip = $("#sp-av-tip");
-    const zeitBei = (x) => { const r = lane.getBoundingClientRect(); return von0 + Math.max(0, Math.min(1, (x - r.left) / r.width)) * span; };
-    const zeigeTip = (e, a, b) => {
-      const wr = body.querySelector(".sp-avw").getBoundingClientRect();
-      tip.hidden = false;
-      tip.textContent = b ? `${uhr(a)} bis ${uhr(b)}` : uhr(a);
-      tip.style.left = (e.clientX - wr.left) + "px";
-      tip.style.top = (lane.getBoundingClientRect().top - wr.top - 6) + "px";
-    };
-    let zug = null;
-    lane.addEventListener("pointermove", (e) => {
-      const t = Math.floor(zeitBei(e.clientX) / Q) * Q;
-      if (!zug) return zeigeTip(e, t);
-      const a = Math.min(zug.t0, t), b = Math.max(zug.t0, t) + Q;
-      Object.keys(meine).forEach(k => delete meine[k]); Object.assign(meine, zug.basis);
-      setze(a, b, S.avTool); malen(); zeigeTip(e, a, b);
-    });
-    lane.addEventListener("pointerleave", () => { if (!zug) tip.hidden = true; });
-    lane.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      lane.setPointerCapture(e.pointerId);
-      const t = Math.floor(zeitBei(e.clientX) / Q) * Q;
-      zug = { t0: t, basis: { ...meine } };
-      setze(t, t + Q, S.avTool); malen(); zeigeTip(e, t, t + Q);
-    });
-    const ende = () => { if (!zug) return; zug = null; tip.hidden = true; speichern(); };
-    lane.addEventListener("pointerup", ende);
-    lane.addEventListener("pointercancel", ende);
-
-    $$("#sp-pinsel [data-tool]").forEach(b => b.onclick = () => {
-      S.avTool = b.dataset.tool === "x" ? "x" : Number(b.dataset.tool);
-      $$("#sp-pinsel [data-tool]").forEach(x => x.classList.toggle("on", x === b));
-    });
-    $$(".sp-av-st[data-col]").forEach(b => b.onclick = () => { const col = cols[Number(b.dataset.col)]; setze(col.von, col.bis, S.avTool); malen(); speichern(); });
-    $("#sp-max").onchange = (e) => { wunsch.max = Number(e.target.value) || null; speichern(); };
-    $$("#sp-doppel [data-d]").forEach(b => b.onclick = () => { wunsch.doppel = b.dataset.d === "ja" ? true : b.dataset.d === "nein" ? false : null; $$("#sp-doppel [data-d]").forEach(x => x.classList.toggle("on", x === b)); speichern(); });
-    $("#sp-all2").onclick = () => { setze(von0, bis0, 2); malen(); speichern(); };
-    $("#sp-all0").onclick = () => { setze(von0, bis0, "x"); malen(); speichern(); };
-    malen();
-    ladeAbsenzen(c);
-  }
   async function ladeAbsenzen(c) {
     try { if (!ABS) ABS = (await C.api("/abwesend")).list || []; } catch (e) { return; }
     const f = fenster(c);
     const treffer = ABS.filter(a => c.drivers.some(d => d.uid === a.uid) && a.von < f.bis && a.bis > f.von);
     const el = document.getElementById("sp-abs");
     if (!el || !treffer.length) return;
-    el.innerHTML = `<div class="tm-box sp-warn"><h5>Eingetragene Abwesenheiten im Rennzeitraum</h5>${treffer.map(a => `<div>⚠️ <b>${esc(a.name)}</b>: ${tagUhr(a.von)} bis ${tagUhr(a.bis)}${a.text ? " · " + esc(a.text) : ""}</div>`).join("")}</div>`;
+    el.innerHTML = `<div class="tm-box sp-warn"><h5>Abwesenheiten im Rennzeitraum</h5><p class="sp-kurz">Zählen im Plan als „kann nicht“, wo nichts anderes eingetragen ist.</p>${treffer.map(a => `<div>⚠️ <b>${esc(a.name)}</b>: ${tagUhr(a.von)} bis ${tagUhr(a.bis)}${a.text ? " · " + esc(a.text) : ""}</div>`).join("")}</div>`;
   }
 
   /* ---------- Schritt 2: Fahrer & Werte ---------- */
@@ -1327,7 +1249,7 @@
     const c = S.draft;
     body.innerHTML = `
       <div class="tm-box"><h5>Fahrer, Rundenzeit und Sprit</h5>
-        <p class="sp-kurz">Kommt automatisch aus Garage 61. Eigene Werte bleiben stehen. Speichert automatisch.</p>
+        <p class="sp-kurz">Kommt automatisch aus Garage 61. Hier nur ändern, wenn etwas fehlt oder nicht passt. Eigene Werte bleiben stehen, speichert automatisch.</p>
         <div class="sp-drv-wrap"><table class="sp-drv">
           <thead><tr><th>Fahrer</th><th>Garage-61-Fahrer</th><th>Pace<small>Ø Runde</small></th><th>Sprit<small>L pro Runde</small></th><th></th></tr></thead>
           <tbody>${c.drivers.map((d, di) => `<tr data-d="${di}">
@@ -1342,7 +1264,8 @@
         </div>
         <div class="sp-g61info">${g61Info(c)}</div>
 
-      </div>`;
+      </div>
+      ${pitBox(c)}`;
     const add = $("#sp-add");
     if (add) add.onchange = () => {
       const uid = add.value;
@@ -1365,6 +1288,7 @@
     });
     const gb = $("#sp-g61");
     gb.onclick = () => holeG61(c, gb, body);
+    bindPit(body, c);
   }
   function g61Info(c) {
     const g = S.g61[S.plan.trackId + "/" + c.carId];
@@ -1427,12 +1351,12 @@
     } catch (e) { C.toast(e.message); b.disabled = false; }
   }
 
-  /* ---------- Schritt 3: Stintplan konfigurieren ---------- */
+  /* ---------- Werte: Boxenstopp (eigene Ansicht „Werte ändern“, nichts zum Aufklappen) ---------- */
   const feld = (k, l, s, v, step = 1) => `<label class="sp-f"><span>${l}<small>${s}</small></span><input class="tm-input" type="number" min="0" step="${step}" data-pit="${k}" value="${v}"></label>`;
-  /* ---------- Schritt 3: Stintplan – Fahrer-Zeitstrahl (wer kann wann, wer fährt wann) + Stint-Liste ---------- */
   const FAHRER_FARBEN = ["#e11324", "#3d8bfd", "#2ecc71", "#ffb020", "#b36bff", "#00c2c7", "#ff6bb5", "#9aa4b2"];
   function pitBox(c) {
-    return `<details class="sp-pitbox2" id="sp-pitbox"><summary><b>Boxenstopp-Werte</b><span>Tank ${c.pit.tank} L · Boxengasse ${c.pit.lane} s · Tanken ${c.pit.rate} L/s · Reifen ${c.pit.reifenAlle > 0 ? "alle " + c.pit.reifenAlle + " Stopps" : "nie"}</span></summary>
+    return `<div class="tm-box" id="sp-pitbox"><h5>Boxenstopp-Werte</h5>
+        <p class="sp-kurz">Kommen von selbst aus Garage 61, sobald es Stopps auf dieser Kombi gibt. Was du hier änderst, bleibt stehen.</p>
         <div class="sp-grid">
           ${feld("tank", "Tankgröße", "Liter", c.pit.tank)}
           ${feld("reserve", "Sprit-Reserve", "Liter pro Stint", c.pit.reserve, 0.1)}
@@ -1443,59 +1367,74 @@
           ${feld("reifenAlle", "Reifen wechseln", "alle X Stopps (0 = nie)", c.pit.reifenAlle)}
         </div>
         <label class="sp-check"><input type="checkbox" id="sp-par" ${c.pit.parallel ? "checked" : ""}> Tanken, Reifen und Fahrerwechsel laufen gleichzeitig (wie in iRacing)</label>
-      </details>`;
+      </div>`;
   }
   function bindPit(body, c) {
-    const offen = () => { const b = $("#sp-pitbox"); if (b) b.open = true; };
-    $$("[data-pit]").forEach(i => i.onchange = () => { c.pit[i.dataset.pit] = Math.max(0, num(i.value, c.pit[i.dataset.pit])); c.pitHand = true; dirty(); zeichneKopf(); stepPlan(body); offen(); });
+    $$("[data-pit]").forEach(i => i.onchange = () => { c.pit[i.dataset.pit] = Math.max(0, num(i.value, c.pit[i.dataset.pit])); c.pitHand = true; dirty(); zeichneKopf(); });
     const par = $("#sp-par");
-    if (par) par.onchange = (e) => { c.pit.parallel = e.target.checked; dirty(); stepPlan(body); offen(); };
+    if (par) par.onchange = (e) => { c.pit.parallel = e.target.checked; c.pitHand = true; dirty(); zeichneKopf(); };
+  }
+  // kurze Übersicht der Werte im Plan (Ändern nur bei Bedarf)
+  function werteKurz(c) {
+    const g = S.g61[S.plan.trackId + "/" + c.carId];
+    const zeilen = c.drivers.map(d => {
+      const ok = d.pace > 0 && d.fuel > 0;
+      return `<b>${esc(memberName(d.uid))}</b><span class="${ok ? "" : "sp-warn-t"}">${ok ? `${fmtLap(d.pace)} · ${String(d.fuel.toFixed(2)).replace(".", ",")} L${d.quelle ? ` <small>${esc(d.quelle)}</small>` : ""}` : "fehlt – Teamschnitt wird genutzt"}</span>`;
+    }).join("");
+    const P = c.pit;
+    return `<div class="tm-box sp-wk"><h5>Werte</h5>
+      <div class="sp-wk-grid">${zeilen || '<span class="tm-muted">Noch keine Fahrer.</span>'}</div>
+      <p class="sp-wk-box">Box: Tank ${P.tank} L · Boxengasse ${P.lane} s · Tanken ${String(P.rate).replace(".", ",")} L/s · Reifen ${P.reifenAlle > 0 ? (P.reifenAlle === 1 ? "bei jedem Stopp" : "alle " + P.reifenAlle + " Stopps") : "nie"}${c.pitHand ? " · von Hand" : g && g.pit && g.pit.stopps ? " · aus Garage 61" : ""}</p>
+      <div class="tm-actions"><button type="button" class="sp-btn2" data-step="werte"><b>Werte ändern</b><small>Pace, Sprit, Garage 61, Box</small></button></div></div>`;
   }
 
+  /* ---------- Plan (NEU 18.12.2026): EIN Zeitstrahl – wer kann wann (deine Zeile ziehen), wer fährt wann (Stints) ---------- */
+  let avT = null;
   function stepPlan(body) {
     const c = S.draft;
     const r = rechne(c, null);
-    if (r.fehler.length) {
-      body.innerHTML = `<div class="tm-box sp-warn"><h5>Noch nicht berechenbar</h5>${r.fehler.map(f => `<div>• ${esc(f)}</div>`).join("")}</div>${pitBox(c)}`;
-      return bindPit(body, c);
-    }
-    const rows = r.rows;
+    const rows = r.fehler.length ? [] : r.rows;
+    const ich = c.drivers.some(d => d.uid === S.me);
+    const meine = { ...(slotsVon(S.me) || {}) };
+    const wunsch = wunschVon(S.me);
     const farbe = (uid) => FAHRER_FARBEN[Math.max(0, c.drivers.findIndex(d => d.uid === uid)) % FAHRER_FARBEN.length];
-    const von0 = rows[0].von, bis0 = rows[rows.length - 1].bis, span = Math.max(1, bis0 - von0);
+    const f = fenster(c);
+    const von0 = Math.floor(Math.min(f.von, rows.length ? rows[0].von : f.von) / Q) * Q;
+    const bis0 = Math.ceil(Math.max(f.bis, rows.length ? rows[rows.length - 1].bis : f.bis) / Q) * Q;
+    const span = Math.max(Q, bis0 - von0);
     const pct = (t) => Math.max(0, Math.min(100, (t - von0) / span * 100));
-    const stopps = rows.filter(x => x.pit).length, runden = rows.reduce((a, x) => a + x.laps, 0), sprit = rows.reduce((a, x) => a + x.fuel, 0);
-    const sel = S.selStint;
-    const avKl = (v) => v === 2 ? "ja" : v === 1 ? "evtl" : v === 0 ? "nein" : "fehlt";
-    const avTx = (v) => v === 2 ? "kann" : v === 1 ? "vielleicht" : v === 0 ? "kann nicht" : "nichts eingetragen";
-
-    // Zeitachse: volle Stunden (bei langen Rennen jede 2. Stunde)
     const schritt = span > 14 * 3600000 ? 2 * 3600000 : 3600000;
     let ticks = "";
     for (let t = Math.ceil(von0 / schritt) * schritt; t < bis0; t += schritt) ticks += `<span style="left:${pct(t)}%">${uhr(t)}</span>`;
-
-    // Verfügbarkeit eines Fahrers als Farbbänder in seiner Zeile
-    const baender = (uid) => {
-      const a = slotsVon(uid), out = [];
+    const sel = S.selStint;
+    const avKl = (v) => v === 2 ? "ja" : v === 1 ? "evtl" : v === 0 ? "nein" : "fehlt";
+    const avTx = (v) => v === 2 ? "kann" : v === 1 ? "vielleicht" : v === 0 ? "kann nicht" : "nichts eingetragen";
+    // Verfügbarkeit als Farbbänder (Abwesenheiten zählen als „kann nicht“, wo nichts eingetragen ist)
+    const baender = (a, uid) => {
+      const abw = absenzenVon(uid), out = [];
       let lauf = null;
-      for (let t = Math.floor(von0 / Q) * Q; t < bis0; t += Q) {
-        const v = a ? a[t] : undefined, k = v === undefined ? "x" : String(v);
+      for (let t = von0; t < bis0; t += Q) {
+        const v = avWert(a, abw, t), k = v === undefined ? "x" : String(v);
         if (lauf && lauf.k === k) lauf.bis = t + Q; else { if (lauf) out.push(lauf); lauf = { k, von: t, bis: t + Q }; }
       }
       if (lauf) out.push(lauf);
-      return out.map(b => `<i class="sp-sw-av v${b.k}" style="left:${pct(b.von)}%;width:${pct(b.bis) - pct(b.von)}%"></i>`).join("");
+      return out.filter(b => b.k !== "x").map(b => `<i class="sp-sw-av v${b.k}" style="left:${pct(b.von)}%;width:${pct(b.bis) - pct(b.von)}%"></i>`).join("");
     };
     const zahl = {}, zeit = {};
     rows.forEach(x => { if (x.uid) { zahl[x.uid] = (zahl[x.uid] || 0) + 1; zeit[x.uid] = (zeit[x.uid] || 0) + (x.bis - x.von); } });
-    const zeile = (d) => {
-      const n = zahl[d.uid] || 0, w = wunschVon(d.uid), zuviel = w.max && n > w.max;
-      const bl = rows.filter(x => x.uid === d.uid).map(x => {
-        const v = x.real ? 2 : verfuegbar(x.uid, x.von, x.bis);
-        return `<div class="sp-sw-b ${x.real ? "real" : ""} ${sel === x.i ? "on" : ""} av-${avKl(v)}" data-st="${x.i}" style="left:${pct(x.von)}%;width:${Math.max(0.6, pct(x.bis) - pct(x.von))}%"
+    const bloecke = (uid) => rows.filter(x => x.uid === uid).map(x => {
+      const v = x.real ? 2 : verfuegbar(x.uid, x.von, x.bis);
+      return `<div class="sp-sw-b ${x.real ? "real" : ""} ${sel === x.i ? "on" : ""} av-${avKl(v)}" data-st="${x.i}" style="left:${pct(x.von)}%;width:${Math.max(0.6, pct(x.bis) - pct(x.von))}%"
           title="Stint ${x.i + 1}: ${uhr(x.von)} bis ${uhr(x.bis)} · ${x.laps} Runden · ${avTx(v)}"><b>${x.i + 1}</b></div>`;
-      }).join("");
-      return `<div class="sp-sw-row" data-row="${esc(d.uid)}" style="--c:${farbe(d.uid)}">
-          <div class="sp-sw-name">${ava(d.uid, 30)}<div><b>${esc(memberName(d.uid))}</b><small class="${zuviel ? "zuviel" : ""}">${n} ${n === 1 ? "Stint" : "Stints"}${w.max ? " / max. " + w.max : ""} · ${dauer(zeit[d.uid] || 0)}</small></div></div>
-          <div class="sp-sw-lane">${baender(d.uid)}${bl}</div>
+    }).join("");
+    const uids = c.drivers.map(d => d.uid);
+    if (ich) { uids.splice(uids.indexOf(S.me), 1); uids.unshift(S.me); }
+    const zeile = (uid) => {
+      const mein = uid === S.me, n = zahl[uid] || 0, w = wunschVon(uid), zuviel = w.max && n > w.max, st = fahrerAv(uid, c);
+      const unter = [rows.length ? n + (n === 1 ? " Stint" : " Stints") + (w.max ? " / max. " + w.max : "") : "", st === "fehlt" ? "Zeit fehlt" : "", w.doppel === false ? "kein Doppelstint" : w.doppel === true ? "Doppel ok" : ""].filter(Boolean).join(" · ");
+      return `<div class="sp-sw-row ${mein ? "ich" : ""}" data-row="${esc(uid)}" style="--c:${farbe(uid)}">
+          <div class="sp-sw-name">${ava(uid, 30)}<div><b>${esc(memberName(uid))}${mein ? " (du)" : ""}</b><small class="${zuviel ? "zuviel" : st === "fehlt" ? "fehlt" : ""}">${esc(unter)}</small></div></div>
+          <div class="sp-sw-lane${mein ? " mal" : ""}"${mein ? ' id="sp-mal"' : ""}><div class="sp-av-lage"${mein ? ' id="sp-mal-av"' : ""}>${baender(mein ? meine : slotsVon(uid), uid)}</div>${bloecke(uid)}</div>
         </div>`;
     };
 
@@ -1531,26 +1470,98 @@
         <div class="sp-sl-werte"><span>Ø ${fmtLap(x.pace)}</span><span>${x.fuel.toFixed(1)} L</span></div>
         <div class="sp-sl-hw">${hinweis(x)}</div>
       </div>${boxZeile(x)}`).join("");
+    const stopps = rows.filter(x => x.pit).length, runden = rows.reduce((a, x) => a + x.laps, 0), sprit = rows.reduce((a, x) => a + x.fuel, 0);
+    const manuell = vonHand(c);
+    const knopf = (id, titel, unter, rot) => `<button type="button" class="sp-btn2${rot ? " rot" : ""}" id="${id}"><b>${esc(titel)}</b><small>${esc(unter)}</small></button>`;
 
     body.innerHTML = `
+      ${r.fehler.length ? `<div class="tm-box sp-warn"><h5>Stints noch nicht berechenbar</h5>${r.fehler.map(x => `<div>• ${esc(x)}</div>`).join("")}<div class="tm-actions" style="margin-top:10px"><button type="button" class="sp-btn2" data-step="werte"><b>Werte eintragen</b><small>Pace und Sprit</small></button></div></div>` : ""}
       <div class="sp-plan-kopf">
-        <div class="sp-pk-werte">
-          <span><b>${rows.length}</b>Stints</span><span><b>${stopps}</b>Stopps</span><span><b>${runden}</b>Runden</span>
-          <span><b>${Math.round(sprit)}</b>Liter</span><span><b>${uhr(bis0)}</b>Ziel ca.</span>
+        <div class="sp-pk-werte">${rows.length ? `<span><b>${rows.length}</b>Stints</span><span><b>${stopps}</b>Stopps</span><span><b>${runden}</b>Runden</span><span><b>${Math.round(sprit)}</b>Liter</span><span><b>${uhr(rows[rows.length - 1].bis)}</b>Ziel ca.</span>` : "<span><b>–</b>Stints</span>"}</div>
+        <div class="sp-pk-akt">
+          ${rows.length ? knopf("sp-rot", "Automatisch verteilen", manuell ? "von Hand geändert – neu verteilen" : "läuft – passt sich an eure Zeiten an", manuell) : ""}
+          ${rows.length ? knopf("sp-dc", "Plan in Discord", "mit Vorschau") : ""}
         </div>
-        <div class="sp-pk-akt">${C.btn("Automatisch verteilen", "red sm", 'id="sp-rot"')}${C.btn("Runden zurücksetzen", "sm", 'id="sp-reset"')}</div>
       </div>
-      <div class="sp-sw" id="sp-sw">
+      <div class="sp-sw sp-sw3" id="sp-sw">
+        <div class="sp-sw3-k"><h4>Wer kann wann – wer fährt wann</h4>
+          <span class="sp-sw3-leg"><span><i class="v2"></i>kann</span><span><i class="v0"></i>kann nicht</span>${uids.some(u => Object.values(slotsVon(u) || {}).includes(1)) ? '<span><i class="v1"></i>vielleicht (alt)</span>' : ""}<span><i class="vx"></i>nichts eingetragen</span>${rows.length ? "<span><i class=\"st\"></i>Stint</span>" : ""}</span></div>
         <div class="sp-sw-kopf"><div class="sp-sw-name"><small>Fahrer</small></div><div class="sp-sw-achse">${ticks}</div></div>
-        ${c.drivers.map(zeile).join("")}
-        <div class="sp-sw-fuss"><span><i class="v2"></i>kann</span><span><i class="v1"></i>vielleicht</span><span><i class="v0"></i>kann nicht</span><span><i class="vx"></i>nichts eingetragen</span>
-          <em>Stint in eine andere Fahrerzeile ziehen = Fahrer tauschen · anklicken = zum Stint springen</em></div>
+        ${uids.length ? uids.map(zeile).join("") : '<p class="tm-muted" style="padding:10px 0">Noch keine Fahrer in diesem Fahrzeug.</p>'}
+        ${rows.length ? '<div class="sp-sw-fuss"><em>Stint in eine andere Fahrerzeile ziehen = Fahrer tauschen · anklicken = in der Liste zeigen</em></div>' : ""}
       </div>
-      <div class="sp-sl">${liste}</div>
-      ${pitBox(c)}
+      ${ich ? `<div class="sp-mein">
+          <span class="sp-mein-t"><b>Deine Zeile:</b> ziehen = <em class="ja">kann</em> · über Grün nochmal ziehen = <em class="nein">kann nicht</em> · speichert von selbst</span>
+          <span class="sp-inline">${C.btn("Ich kann die ganze Zeit", "sm", 'id="sp-all2"')}${C.btn("Leeren", "sm", 'id="sp-all0"')}</span>
+          <label class="sp-inl-f"><span>Max. Stints</span><select class="tm-select" id="sp-max"><option value="">egal</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${wunsch.max === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <div class="sp-inl-f"><span>Doppelstint</span><div class="sp-seg" id="sp-doppel"><button type="button" data-d="ja" class="${wunsch.doppel === true ? "on" : ""}">Ja</button><button type="button" data-d="egal" class="${wunsch.doppel === null ? "on" : ""}">Egal</button><button type="button" data-d="nein" class="${wunsch.doppel === false ? "on" : ""}">Nein</button></div></div>
+        </div>` : ""}
+      <div id="sp-abs"></div>
+      ${rows.length ? `<div class="sp-sl" id="sp-sl">${liste}</div>` : ""}
+      ${werteKurz(c)}
       <div class="sp-pop" id="sp-pop" hidden></div>`;
 
-    // ---- Bedienung ----
+    // ---- Ansichten / Knöpfe ----
+    $$("#sp-body [data-step]").forEach(b => b.onclick = () => { S.step = b.dataset.step; zeichneKopf(); zeigeStep(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    const rot = $("#sp-rot");
+    if (rot) rot.onclick = () => { autoVerteilen(c); dirty(); zeichneKopf(); stepPlan(body); C.toast("Fahrer verteilen sich jetzt von selbst nach euren Zeiten", true); };
+    const dc = $("#sp-dc"); if (dc) dc.onclick = () => planPosten(S.plan);
+    ladeAbsenzen(c);
+
+    // ---- deine Zeile: ziehen = kann, über Grün ziehen = kann nicht (kein Pinsel nötig) ----
+    if (ich) {
+      const lane = $("#sp-mal"), lage = $("#sp-mal-av");
+      const malen = () => { lage.innerHTML = baender(meine, S.me) + (Object.keys(meine).some(t => t >= von0 && t < bis0) ? "" : '<span class="sp-av-leer">Hier ziehen, um deine Zeit einzutragen</span>'); };
+      const setze = (von, bis, v) => { for (let t = Math.floor(von / Q) * Q; t < bis; t += Q) { if (v === "x") delete meine[t]; else meine[t] = v; } };
+      let zug = null;
+      const speichern = () => {
+        speicherStatus("Speichert …", "laeuft");
+        clearTimeout(avT);
+        avT = setTimeout(async () => {
+          try {
+            await C.api("/stint/avail", { method: "POST", body: { id: S.id, slots: meine, v: 2, max: wunsch.max, doppel: wunsch.doppel } });
+            S.av[S.me] = { slots: { ...meine }, v: 2, max: wunsch.max, doppel: wunsch.doppel, at: Date.now() };
+            speicherStatus("✓ Gespeichert", "ok");
+            if (window.F2FEvNav) window.F2FEvNav.refresh();
+            if (zug || S.draft !== c || !document.body.contains(body)) return;
+            planSync(c);
+            zeichneKopf();
+            stepPlan(body);
+          } catch (e) { speicherStatus("Nicht gespeichert", "err"); C.toast(e.message); }
+        }, 700);
+      };
+      const zeitBei = (x) => { const rr = lane.getBoundingClientRect(); return von0 + Math.max(0, Math.min(1, (x - rr.left) / rr.width)) * span; };
+      lane.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest(".sp-sw-b")) return;
+        e.preventDefault();
+        clearTimeout(avT);
+        lane.setPointerCapture(e.pointerId);
+        const t = Math.floor(zeitBei(e.clientX) / Q) * Q;
+        zug = { t0: t, basis: { ...meine }, wert: avWert(meine, absenzenVon(S.me), t) === 2 ? 0 : 2 };
+        setze(t, t + Q, zug.wert); malen();
+      });
+      lane.addEventListener("pointermove", (e) => {
+        if (!zug) return;
+        const t = Math.floor(zeitBei(e.clientX) / Q) * Q;
+        const a = Math.min(zug.t0, t), b = Math.max(zug.t0, t) + Q;
+        Object.keys(meine).forEach(k => delete meine[k]); Object.assign(meine, zug.basis);
+        setze(a, b, zug.wert); malen();
+      });
+      const ende = () => { if (!zug) return; zug = null; speichern(); };
+      lane.addEventListener("pointerup", ende);
+      lane.addEventListener("pointercancel", ende);
+      $("#sp-max").onchange = (e) => { wunsch.max = Number(e.target.value) || null; speichern(); };
+      $$("#sp-doppel [data-d]").forEach(b => b.onclick = () => { wunsch.doppel = b.dataset.d === "ja" ? true : b.dataset.d === "nein" ? false : null; $$("#sp-doppel [data-d]").forEach(x => x.classList.toggle("on", x === b)); speichern(); });
+      $("#sp-all2").onclick = () => { setze(von0, bis0, 2); malen(); speichern(); };
+      $("#sp-all0").onclick = () => { if (!confirm("Deine ganze Zeit für dieses Event löschen?")) return; setze(von0, bis0, "x"); malen(); speichern(); };
+      malen();
+    }
+    // Sprung zu deiner Zeile / zur Liste (aus den Aufgaben)
+    if (S.zuMir && ich) { S.zuMir = false; const el = $("#sp-mal"); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("sp-blink"); } }
+    if (S.zuListe) { S.zuListe = false; const el = $("#sp-sl"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    if (!rows.length) return;
+
+    // ---- Stints bearbeiten ----
     const ensure = (i) => { while (c.stints.length <= i) c.stints.push({ d: "", laps: 0, reifen: null }); return c.stints[i]; };
     const fixe = () => { rechne(c, null).rows.forEach(x => { if (x.real) return; const s = ensure(x.i); if (!s.d) s.d = x.uid; }); };
     const neu = () => { dirty(); zeichneKopf(); stepPlan(body); };
@@ -1561,7 +1572,6 @@
       const z = $("#sp-st-" + i); if (z) { z.classList.add("on"); if (scroll) z.scrollIntoView({ behavior: "smooth", block: "center" }); }
       $$(`.sp-sw-b[data-st="${i}"]`).forEach(e => e.classList.add("on"));
     };
-    // Runden
     $$("[data-rm]").forEach(b => b.onclick = () => { const x = rows[Number(b.dataset.rm)]; fixe(); ensure(x.i).laps = Math.max(1, x.laps - 1); S.selStint = x.i; neu(); });
     $$("[data-rp]").forEach(b => b.onclick = () => {
       const x = rows[Number(b.dataset.rp)]; fixe(); ensure(x.i).laps = x.laps + 1; S.selStint = x.i;
@@ -1570,7 +1580,6 @@
       if (jetzt && jetzt.laps === vorher) { ensure(x.i).laps = vorher; C.toast("Mehr Runden reicht der Tank nicht"); }
     });
     $$("[data-rv]").forEach(b => b.onclick = () => { fixe(); ensure(Number(b.dataset.rv)).laps = 0; S.selStint = Number(b.dataset.rv); neu(); });
-    // Reifen
     $$("[data-sr]").forEach(s => s.onchange = () => { fixe(); ensure(Number(s.dataset.sr)).reifen = s.checked; neu(); });
     // Fahrer-Auswahl mit Verfügbarkeit genau für dieses Zeitfenster
     const pop = $("#sp-pop");
@@ -1583,19 +1592,19 @@
         return `<button type="button" class="sp-pop-f ${d.uid === x.uid ? "on" : ""}" data-pf="${esc(d.uid)}">${ava(d.uid, 26)}<span><b>${esc(memberName(d.uid))}</b><small>${n} Stints${w.max ? " / max. " + w.max : ""}</small></span><em class="${avKl(v)}"><i class="sp-av-dot ${avKl(v)}"></i>${avTx(v)}</em></button>`;
       }).join("");
       const rb = b.getBoundingClientRect(), rh = body.getBoundingClientRect();
-      pop.style.left = Math.min(rb.left - rh.left, rh.width - 320) + "px";
+      pop.style.left = Math.max(0, Math.min(rb.left - rh.left, rh.width - 320)) + "px";
       pop.style.top = (rb.bottom - rh.top + 6) + "px";
       pop.hidden = false;
-      pop.querySelectorAll("[data-pf]").forEach(f => f.onclick = () => { zu(); if (f.dataset.pf !== x.uid) setzeFahrer(x.i, f.dataset.pf); });
+      pop.querySelectorAll("[data-pf]").forEach(fb => fb.onclick = () => { zu(); if (fb.dataset.pf !== x.uid) setzeFahrer(x.i, fb.dataset.pf); });
       waehle(x.i, false);
     });
     pop.onclick = (e) => e.stopPropagation();
     if (S.popZu) document.removeEventListener("click", S.popZu);
     S.popZu = zu; document.addEventListener("click", zu);
-    // Zeitstrahl: Stint anklicken = auswählen, in andere Fahrerzeile ziehen = Fahrer tauschen.
-    // Beim Ziehen hängt ein Abbild am Mauszeiger (die Zeilen schneiden ab), die Zielzeile zeigt den Stint schon an seiner Stelle.
+    // Zeitstrahl: Stint anklicken = in der Liste zeigen, in andere Fahrerzeile ziehen = Fahrer tauschen
     $$(".sp-sw-b").forEach(bl => bl.onpointerdown = (e) => {
       if (e.button !== 0) return;
+      e.stopPropagation();
       const i = Number(bl.dataset.st), x = rows[i];
       const y0 = e.clientY, x0 = e.clientX;
       let zieht = false, ziel = null, geist = null, vorschau = null;
@@ -1605,11 +1614,11 @@
         if (!zieht && Math.hypot(ev.clientY - y0, ev.clientX - x0) < 5) return;
         if (!zieht) {
           zieht = true;
-          const r = bl.getBoundingClientRect();
+          const rr = bl.getBoundingClientRect();
           geist = bl.cloneNode(true);
           geist.classList.remove("on");
           geist.classList.add("sp-sw-geist");
-          Object.assign(geist.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", bottom: "auto" });
+          Object.assign(geist.style, { left: rr.left + "px", top: rr.top + "px", width: rr.width + "px", height: rr.height + "px", bottom: "auto" });
           geist.style.setProperty("--c", getComputedStyle(bl).getPropertyValue("--c"));
           document.body.appendChild(geist);
           bl.classList.add("quelle");
@@ -1617,11 +1626,11 @@
         geist.style.transform = `translate(${ev.clientX - x0}px, ${ev.clientY - y0}px)`;
         const unter = document.elementFromPoint(ev.clientX, ev.clientY);
         const row = unter && unter.closest(".sp-sw-row[data-row]");
-        const neu = row && row.dataset.row !== x.uid ? row : null;
-        if (neu === ziel) return;
+        const neuZiel = row && row.dataset.row !== x.uid ? row : null;
+        if (neuZiel === ziel) return;
         if (ziel) ziel.classList.remove("ziel");
         if (vorschau) { vorschau.remove(); vorschau = null; }
-        ziel = neu;
+        ziel = neuZiel;
         if (!ziel) return;
         ziel.classList.add("ziel");
         vorschau = document.createElement("div");
@@ -1640,10 +1649,14 @@
         else if (!zieht) waehle(i, true);
       };
     });
-    // Kopf-Knöpfe + Boxenstopp-Werte
-    $("#sp-rot").onclick = () => { autoVerteilen(c); dirty(); zeichneKopf(); stepPlan(body); C.toast("Fahrer nach Verfügbarkeit und Wünschen verteilt", true); };
-    $("#sp-reset").onclick = () => { c.stints = c.stints.map(s => ({ ...s, laps: 0, reifen: null })); dirty(); zeichneKopf(); stepPlan(body); };
-    bindPit(body, c);
+  }
+  // Stintzeiten für die Erinnerungen aktuell halten: weicht der gespeicherte Ablauf ab, wird das Fahrzeug gespeichert
+  function planSync(c) {
+    if (!c || !(c.drivers.some(d => d.uid === S.me) || META.isAdmin)) return;
+    const r = rechne(c, null);
+    if (r.fehler.length) return;
+    const neu = r.rows.filter(x => !x.real).map(x => ({ i: x.i, u: x.uid, v: Math.round(x.von) }));
+    if (JSON.stringify(neu) !== JSON.stringify(c.schedule || [])) dirty();
   }
 
   function stintTabelle(c, r, live) {

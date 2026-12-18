@@ -2712,3 +2712,93 @@ a.st3-warn{text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){.tb3-live i,.nv3-z.live i,.st3-live>i{animation:none}}
 .st3-weiss{color:#f4f5f7}
+
+/* ================================================================
+   STINTPLANER 3.0 (18.12.2026): Event auf einer Seite · ein Zeitstrahl · Discord-Vorschau
+   ================================================================ */
+/* Knöpfe mit Erklärung darunter */
+.sp-btn2{display:inline-flex;flex-direction:column;justify-content:center;min-height:50px;padding:6px 16px;border-radius:12px;background:rgba(19,21,27,.9);border:1px solid #3a404c;color:#f4f5f7;font:inherit;text-align:left;line-height:1.25;cursor:pointer;transition:filter .15s}
+.sp-btn2:hover{filter:brightness(1.15);color:#fff}
+.sp-btn2 b{font-size:14.5px}
+.sp-btn2 small{font-size:12px;color:#c9ced6;font-weight:500}
+.sp-btn2.rot{background:#e11324;border-color:#e11324}
+.sp-btn2.rot small{color:#ffe3e5}
+.sp-btn2:disabled{opacity:.45;cursor:default;filter:none}
+.sp-blink{animation:spBlink 1.1s ease 2}
+@keyframes spBlink{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}50%{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 0 0 4px rgba(245,179,1,.85)}}
+/* Event anlegen auf einer Seite */
+.sp-wz3{max-width:980px;display:flex;flex-direction:column;gap:16px}
+.sp-wz3-h{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.sp-wz3-h h3{margin:0;font-family:var(--disp);font-weight:900;font-size:clamp(30px,4vw,42px);text-transform:uppercase;line-height:1}
+.sp-wz3-h span{color:#c9ced6;padding-bottom:3px}
+.sp-wz3-q{display:flex;flex-direction:column;gap:12px}
+.sp-wz3-k{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sp-wz3-k>span{width:34px;height:34px;flex:none;border-radius:50%;background:#e11324;display:grid;place-items:center;font-family:var(--disp);font-weight:900;font-size:19px;color:#fff}
+.sp-wz3-k>span.ic{background:#191c24;border:1px solid #3a404c;color:#c9ced6}
+.sp-wz3-k>span.ic svg{width:18px;height:18px}
+.sp-wz3-k h4{margin:0;font-family:var(--disp);font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:.03em}
+.sp-wz3-k small{color:#a9b0ba;font-size:13.5px}
+.sp-wz-gew{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;border-radius:12px;background:#191c24;font-size:14px;color:#d5d9df}
+.sp-wz-wann{margin-top:6px}
+.sp-wz-team b em{margin-left:auto;font-family:var(--body);font-style:normal;font-weight:600;font-size:13px;letter-spacing:0;text-transform:none;color:#c9ced6}
+.sp-wz-rs{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:12px}
+.sp-wz-rs input{width:140px}
+.sp-wz-fz{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sp-wz-fz>b{width:130px;flex:none;padding-top:7px;font-family:var(--disp);font-weight:900;text-transform:uppercase}
+.sp-wz-chips{display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0}
+.sp-chip2{padding:7px 13px;border-radius:999px;background:#191c24;border:1px solid #2a2f3a;color:#c9ced6;font:inherit;font-size:14px;cursor:pointer}
+.sp-chip2:hover{color:#fff;border-color:#3a404c}
+.sp-chip2.on{background:#2a1216;border-color:#e11324;color:#fff;font-weight:600}
+.sp-wz3-fuss{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;border-radius:16px;background:rgba(22,10,13,.96);border:1px solid rgba(225,19,36,.55);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.sp-wz3-sum{display:flex;flex-direction:column;flex:1;min-width:220px;line-height:1.3}
+.sp-wz3-sum small{color:#c9ced6;font-size:13px}
+.sp-wz3-fuss .sp-back{margin:0}
+/* Event-Seite: Knöpfe mit Erklärung, Notiz direkt sichtbar */
+.sp-evakt{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.sp-notizbox .sp-notiz{margin:0}
+/* Fahrzeug: ein Zeitstrahl */
+.sp-zur{background:none;border:0;color:#c9ced6;font:inherit;font-weight:600;cursor:pointer;padding:6px 0}
+.sp-zur:hover{color:#fff}
+.sp-sw3-k{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 0 10px}
+.sp-sw3-k h4{margin:0;font-family:var(--disp);font-weight:900;font-size:19px;text-transform:uppercase;letter-spacing:.03em}
+.sp-sw3-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:#c9ced6}
+.sp-sw3-leg span{display:flex;align-items:center;gap:6px}
+.sp-sw3-leg i{width:14px;height:10px;border-radius:3px;display:block}
+.sp-sw3-leg i.v2{background:rgba(46,204,113,.55)}
+.sp-sw3-leg i.v0{background:repeating-linear-gradient(135deg,rgba(255,59,59,.6) 0 4px,rgba(255,59,59,.3) 4px 8px)}
+.sp-sw3-leg i.vx{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);box-sizing:border-box}
+.sp-sw3-leg i.st{background:#e11324}
+.sp-av-lage{position:absolute;inset:0;pointer-events:none}
+.sp-sw3 .sp-sw-av.v2{background:rgba(46,204,113,.26)}
+.sp-sw3 .sp-sw-av.v1{background:rgba(255,176,32,.24)}
+.sp-sw3 .sp-sw-av.v0{background:repeating-linear-gradient(135deg,rgba(255,59,59,.32) 0 6px,rgba(255,59,59,.14) 6px 12px)}
+.sp-sw3 .sp-sw-lane.mal{cursor:crosshair;touch-action:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.sp-sw3 .sp-sw-row.ich{background:rgba(225,19,36,.07)}
+.sp-sw-name small.fehlt{color:#f5b301}
+.sp-mein{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:-4px 0 16px;padding:12px 14px;border-radius:14px;background:rgba(19,21,27,.85);border:1px solid #242832;font-size:14px}
+.sp-mein-t{flex:1 1 320px;color:#c9ced6}
+.sp-mein-t b{color:#fff}
+.sp-mein em{font-style:normal;font-weight:700}
+.sp-mein em.ja{color:#4ade80}.sp-mein em.nein{color:#ff6b76}
+/* Werte kurz */
+.sp-wk-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;font-size:14px;margin:6px 0 10px}
+.sp-wk-grid small{color:#a9b0ba}
+.sp-warn-t{color:#f5b301}
+.sp-wk-box{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13.5px;color:#c9ced6}
+/* Discord-Vorschau */
+.sp-dlg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
+.sp-dlg-in{width:min(640px,100%);max-height:86vh;overflow:auto;background:#13151b;border:1px solid #2f3440;border-radius:18px;padding:20px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.sp-dlg-in h4{margin:0 0 10px;font-family:var(--disp);font-weight:900;font-size:22px;text-transform:uppercase}
+.sp-dlg-akt{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.sp-dc{display:flex;gap:12px;padding:12px 14px;border-radius:12px;background:#2b2d31;color:#dbdee1;font-size:14px;line-height:1.45}
+.sp-dc img{width:40px;height:40px;border-radius:50%;background:#fff;flex:none}
+.sp-dc b{color:#fff}
+.sp-dc-txt{margin-top:4px;padding:8px 12px;border-radius:4px;background:#232428;box-shadow:inset 4px 0 0 #e11324;word-break:break-word}
+@media (max-width:860px){
+  .sp-wz-fz>b{width:100%;padding-top:0}
+  .sp-wz3-fuss{bottom:84px}
+  .sp-evakt .sp-btn2{flex:1 1 150px}
+}
+@media (prefers-reduced-motion:reduce){.sp-blink{animation:none}}
+.sp-sw3-leg i.v1{background:rgba(255,176,32,.5)}
+@media (max-width:860px){.sp-wz3-fuss{padding:10px 12px;gap:10px}.sp-wz3-sum small{display:none}.sp-wz3-sum{min-width:0}}
