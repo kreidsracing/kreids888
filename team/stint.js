@@ -635,7 +635,7 @@
           <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>1</span><h4>Welches Rennen?</h4><small>${iro ? "Aus dem iRacing-Kalender – Strecke, Länge und Zeitfenster kommen von selbst" : "Name, Strecke, Länge und Zeiten"}</small></div>${rennen}</section>
           <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>2</span><h4>Welche Teams fahren?</h4><small>Antippen – jedes Team ist ein Auto</small></div>${teamsHtml}</section>
           <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span>3</span><h4>Wer fährt?</h4><small>Antippen – oder leer lassen, dann tragen sich die Fahrer selbst ein</small></div>${fahrerHtml}</section>
-          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span class="ic">${C.ICONS.discord}</span><h4>Ankündigung in Discord</h4><small>Beim Anlegen kündigt der Bot das Event in diesem Kanal an</small></div>
+          <section class="tm-box sp-wz3-q"><div class="sp-wz3-k"><span class="ic">${C.ICONS.discord}</span><h4>Ankündigung in Discord</h4><small>${VS() ? "Nach dem Anlegen siehst du die Ankündigung und entscheidest, ob sie rausgeht" : "Beim Anlegen kündigt der Bot das Event in diesem Kanal an"}</small></div>
             <div class="tm-row"><label for="ev-chan">Discord-Kanal</label><select class="tm-select" id="ev-chan"><option value="">Standard${stdKanal() ? " (# " + esc(stdKanal()) + ")" : ""}</option>${(META.channels || []).map(c => `<option value="${c.id}" ${c.id === w.channel ? "selected" : ""}># ${esc(c.name)}</option>`).join("")}</select></div>
             <div class="tm-row"><label for="ev-notiz">Notiz<small>für die Ankündigung und die Event-Seite</small></label><textarea class="tm-input" id="ev-notiz" rows="4" maxlength="1500" placeholder="z. B. Pflichtstopps, Regeln …">${esc(w.notiz)}</textarea></div>
           </section>
@@ -691,28 +691,54 @@
         const b = v("wz-done"); b.disabled = true;
         try {
           const ersterStart = w.teams.length ? Math.min(...w.teams.map(startVon)) : basisStart();
-          const r = await C.api("/stint/event", { method: "POST", body: { event: { name: w.name, trackId: w.trackId, trackName: w.trackName, mode: w.mode, dauerMin: w.dauerMin, runden: w.runden, vorlauf: w.vorlauf || 0, notiz: w.notiz, channel: w.channel, von: w.von, bis: w.bis || w.von, zeiten: w.zeiten, slots: w.slots, start: ersterStart } } });
+          const still = VS() ? { still: true } : {};
+          const r = await C.api("/stint/event", { method: "POST", body: { event: { name: w.name, trackId: w.trackId, trackName: w.trackName, mode: w.mode, dauerMin: w.dauerMin, runden: w.runden, vorlauf: w.vorlauf || 0, notiz: w.notiz, channel: w.channel, von: w.von, bis: w.bis || w.von, zeiten: w.zeiten, slots: w.slots, start: ersterStart }, ...still } });
+          const angelegt = [];
           for (const n of w.teams) {
             const a = autoVon(n);
             const drivers = (w.fahrer[n] || []).map(uid => { const name = memberName(uid); return { uid, name, g61: g61Vorschlag(uid, name), pace: 0, fuel: 0 }; });
-            await C.api("/stint/car", { method: "POST", body: { id: r.id, car: { name: n, carId: a.id, carName: a.name, start: startVon(n), pit: { ...PIT_STD }, drivers, stints: [] } } }).catch(x => C.toast(n + ": " + x.message));
+            await C.api("/stint/car", { method: "POST", body: { id: r.id, car: { name: n, carId: a.id, carName: a.name, start: startVon(n), pit: { ...PIT_STD }, drivers, stints: [] }, ...still } })
+              .then(x => angelegt.push({ key: x.key, name: n, uids: drivers.map(d => d.uid).filter(u => u !== (S.me || (C.ME && C.ME.user && C.ME.user.id))) })).catch(x => C.toast(n + ": " + x.message));
           }
-          C.toast(r.info || "Event angelegt", !r.warn);
-          if (r.warn) S.evHinweis = { id: r.id, txt: r.info };
           if (window.F2FEvNav) window.F2FEvNav.refresh();
           location.hash = "stint/" + r.id;
+          if (VS()) { C.toast("Event angelegt", true); neuesEventPosten(r.id, w.name, angelegt); return; }
+          C.toast(r.info || "Event angelegt", !r.warn);
+          if (r.warn) S.evHinweis = { id: r.id, txt: r.info };
         } catch (x) { C.toast(x.message); b.disabled = false; }
       };
     };
     zeichne();
   }
 
+  // Neues Event ist angelegt (ohne Discord): Ankündigung und „Du bist eingeteilt“ zeigen, erst „Senden“ schickt sie (NEU 18.12.2026)
+  async function neuesEventPosten(id, name, autos) {
+    const teile = [];
+    try { (await vorschau("/stint/ankuendigen", { id })).forEach(n => teile.push({ ...n, ueber: "Ankündigung", art: "ankuendigen" })); } catch (x) { /* kein Kanal: keine Ankündigung */ }
+    for (const a of autos) {
+      if (!a.uids.length) continue;
+      try { (await vorschau("/stint/nachricht", { id, key: a.key, art: "eingeteilt", uids: a.uids })).forEach(n => teile.push({ ...n, ueber: "Einteilung " + a.name, art: "eingeteilt", key: a.key, uids: a.uids })); } catch (x) { /* nichts */ }
+    }
+    if (!teile.length) return;
+    await dc({ titel: "„" + name + "“ in Discord ankündigen?", text: "Das Event ist angelegt. Diese " + (teile.length === 1 ? "Nachricht kann" : teile.length + " Nachrichten können") + " jetzt an Discord gehen:", nachrichten: teile,
+      knoepfe: [{ t: "Nicht senden" }, { t: teile.length === 1 ? "Senden" : "Alle senden", w: "senden", rot: true }],
+      aktion: async () => {
+        for (const n of teile) {
+          if (n.art === "fertig") continue;
+          if (n.art === "ankuendigen") await C.api("/stint/ankuendigen", { method: "POST", body: { id } });
+          else await C.api("/stint/nachricht", { method: "POST", body: { id, key: n.key, art: "eingeteilt", uids: n.uids } });
+          n.art = "fertig";
+        }
+        C.toast("In Discord gepostet", true);
+      } });
+  }
+
   // Event bearbeiten: alles auf einer Seite, speichert automatisch
   function eventForm(p) {
     const ev = { name: p.name, trackId: p.trackId, trackName: p.trackName, mode: p.mode, dauerMin: p.dauerMin, runden: p.runden, vorlauf: p.vorlauf || 0, notiz: p.notiz || "", channel: p.channel || "", von: p.von || "", bis: p.bis || "", zeiten: [...(p.zeiten || [])], slots: [...(p.slots || [])] };
     const sig = (c) => JSON.stringify({ ...c, schedule: undefined, crev: undefined });
-    const orig = {};
-    let cars = p.cars.map(c => { orig[c.key] = sig(c); return kopie(c); });
+    const orig = {}, origFahrer = {};
+    let cars = p.cars.map(c => { orig[c.key] = sig(c); origFahrer[c.key] = c.drivers.map(d => d.uid); return kopie(c); });
     let evSig = JSON.stringify(ev);
     const teams = META.teams || [];
     let stTxt = "", stCls = "", t = null, laeuft = false;
@@ -751,8 +777,11 @@
         for (const c of cars) {
           if (orig[c.key] === sig(c) && !zeitNeu) continue;
           c.schedule = rechne(c, null).rows.filter(x => !x.real).map(x => ({ i: x.i, u: x.uid, v: Math.round(x.von) }));
-          const r = await C.api("/stint/car", { method: "POST", body: { id: p.id, crev: c.crev || 0, car: c } });
+          const r = await C.api("/stint/car", { method: "POST", body: { id: p.id, crev: c.crev || 0, car: c, ...(VS() ? { still: true } : {}) } });
           c.crev = r.crev; orig[c.key] = sig(c);
+          const jetzt = c.drivers.map(d => d.uid), f = fahrerDiff(origFahrer[c.key] || [], jetzt);
+          origFahrer[c.key] = jetzt;
+          fahrerNachricht(p.id, c.key, f.neu, f.weg);
         }
         S.plan = altPlan;
         status("✓ Gespeichert", "ok");
@@ -815,13 +844,14 @@
         });
       };
       $$("[data-e=team]").forEach(s => s.addEventListener("change", () => { sync(); zeichne(); }));
-      $$("[data-rmd]").forEach(b => b.onclick = () => { sync(); const [ci, di] = b.dataset.rmd.split(":").map(Number); cars[ci].drivers.splice(di, 1); cars[ci].stints = (cars[ci].stints || []).map(s => ({ ...s, d: "" })); zeichne(); plane(); });
+      const gleich = () => { clearTimeout(t); status("Speichert …", "laeuft"); speichern(); };
+      $$("[data-rmd]").forEach(b => b.onclick = () => { sync(); const [ci, di] = b.dataset.rmd.split(":").map(Number); cars[ci].drivers.splice(di, 1); cars[ci].stints = (cars[ci].stints || []).map(s => ({ ...s, d: "" })); zeichne(); gleich(); });
       $$("[data-addd]").forEach(s => s.onchange = () => {
         if (!s.value) return;
         sync();
         const c = cars[Number(s.dataset.addd)], name = memberName(s.value);
         c.drivers.push({ uid: s.value, name, g61: g61Vorschlag(s.value, name), pace: 0, fuel: 0, src: "", quelle: "" });
-        zeichne(); plane();
+        zeichne(); gleich();
       });
       $$("[data-cdel]").forEach(b => b.onclick = async () => {
         sync();
@@ -923,6 +953,7 @@
         ${knopf("sp-ank", "In Discord ankündigen", "du siehst vorher, was rausgeht")}
         ${p.cars.length ? knopf("sp-post", "Plan in Discord", "mit Vorschau", false, META.channel || p.channel ? "" : 'disabled title="Kein Discord-Kanal eingestellt"') + knopf("sp-erinn", "Fehlende erinnern", "du siehst vorher, wer gepingt wird") : ""}
       </div>
+      ${VS() ? '<div id="sp-auto"></div>' : ""}
       <div class="g6-tabs sp-tabs">${[["autos", "Fahrzeuge (" + p.cars.length + ")"], ["zeit", "Zeitplan"]].map(([k, l]) => `<button type="button" data-evtab="${k}" class="${S.evTab === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div id="sp-evbody">
         ${S.evTab === "zeit" ? zeitplan()
@@ -948,10 +979,17 @@
     const hw = $("#sp-hinweg"); if (hw) hw.onclick = () => { S.evHinweis = null; renderEvent(); };
     const er = $("#sp-erinn"); if (er) er.onclick = () => erinnern(p);
     const po = $("#sp-post"); if (po) po.onclick = () => planPosten(p);
+    ladeAuto(p);
   }
 
-  /* ---------------- Discord: jede Nachricht vorher ansehen (NEU 18.12.2026) ---------------- */
+  /* ---------------- Discord: jede Nachricht vorher ansehen (NEU 18.12.2026) ----------------
+     Mit dem neuen Worker (META.vorschau) kommt der genaue Text vom Worker, gesendet wird erst nach „Senden“.
+     Mit dem alten Worker bleibt alles wie vorher (Beschreibung statt genauer Vorschau). */
+  const VS = () => !!(META && META.vorschau && C && C.discord);
   function kanalName() { const id = (S.plan && S.plan.channel) || META.channel; const k = (META.channels || []).find(c => c.id === id); return k ? k.name : ""; }
+  const kanalVon = (id) => { const k = (META.channels || []).find(c => c.id === id); return k ? k.name : ""; };
+  const dc = (o) => C.discord.dialog({ kanal: kanalVon, name: memberName, ...o });
+  const SENDEN = [{ t: "Abbrechen" }, { t: "Senden", w: "senden", rot: true }];
   const dcNachricht = (html) => `<div class="sp-dc"><img src="/team/bilder/f2f-logo.webp" alt=""><div><b>F2F Bot</b><div class="sp-dc-txt">${html}</div></div></div>`;
   function vorschauDialog(titel, inhalt, knopfText, senden) {
     const alt = document.getElementById("sp-dlg"); if (alt) alt.remove();
@@ -968,19 +1006,37 @@
     ok.focus();
     ok.onclick = async () => { ok.disabled = true; try { await senden(); zu(); } catch (x) { C.toast(x.message); ok.disabled = false; } };
   }
+  // erst die Vorschau vom Worker holen (nichts wird gespeichert oder gesendet)
+  const vorschau = (pfad, body) => C.api(pfad, { method: "POST", body: { ...body, vorschau: true } }).then(r => r.vorschau || []);
   // Plan posten: die Zeilen baut der Planer selbst – genau die gehen raus
-  function planPosten(p) {
+  async function planPosten(p) {
     const cars = p.cars.map(c => { const r = rechne(c, liveFuer(c)); return { name: c.name + (c.carName ? " · " + c.carName : "") + " · Rennstart " + tagUhr(carStart(c)), lines: r.rows.map(s => `${s.i + 1}. ${uhr(s.von)} bis ${uhr(s.bis)} · ${s.name} · ${s.laps} Rd.`) }; });
+    const senden = async () => { const x = await C.api("/stint/post", { method: "POST", body: { id: p.id, cars } }); C.toast(x.info, true); };
+    if (VS()) {
+      let n; try { n = await vorschau("/stint/post", { id: p.id, cars }); } catch (x) { return C.toast(x.message); }
+      return dc({ titel: "Plan in Discord posten", nachrichten: n, knoepfe: SENDEN, aktion: senden });
+    }
     const k = kanalName();
     vorschauDialog("Plan in Discord posten", `<p class="sp-kurz">${k ? "Kanal: # " + esc(k) + ". " : ""}Diese Zeilen gehen raus:</p>` + dcNachricht(cars.map(x => `<b>${esc(x.name)}</b><br>${x.lines.length ? x.lines.map(esc).join("<br>") : "Noch keine Stints"}`).join("<br><br>")),
-      "Jetzt posten", async () => { const x = await C.api("/stint/post", { method: "POST", body: { id: p.id, cars } }); C.toast(x.info, true); });
+      "Jetzt posten", senden);
   }
-  function ankuendigen(p, nachher) {
+  async function ankuendigen(p, nachher) {
+    const senden = async () => { const x = await C.api("/stint/ankuendigen", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); S.evHinweis = null; if (nachher) nachher(); };
+    if (VS()) {
+      let n; try { n = await vorschau("/stint/ankuendigen", { id: p.id }); } catch (x) { return C.toast(x.message); }
+      return dc({ titel: "Event in Discord ankündigen", nachrichten: n, knoepfe: SENDEN, aktion: senden });
+    }
     const k = kanalName();
     vorschauDialog("Event in Discord ankündigen", `<p class="sp-kurz">Der Bot kündigt „${esc(p.name)}“${k ? " in # " + esc(k) : ""} an – mit den Event-Infos${p.notiz ? " und dieser Notiz" : ""}.</p>${p.notiz ? dcNachricht(esc(p.notiz).replace(/\n/g, "<br>")) : ""}`,
-      "Jetzt ankündigen", async () => { const x = await C.api("/stint/ankuendigen", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); S.evHinweis = null; if (nachher) nachher(); });
+      "Jetzt ankündigen", senden);
   }
-  function erinnern(p) {
+  async function erinnern(p) {
+    const senden = async () => { const x = await C.api("/stint/erinnern", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); };
+    if (VS()) {
+      let r; try { r = await C.api("/stint/erinnern", { method: "POST", body: { id: p.id, vorschau: true } }); } catch (x) { return C.toast(x.message); }
+      if (!(r.vorschau || []).length) return C.toast(r.info || "Niemandem fehlt etwas, keine Erinnerung nötig", true);
+      return dc({ titel: "Fehlende in Discord erinnern", nachrichten: r.vorschau, knoepfe: SENDEN, aktion: senden });
+    }
     const l = [];
     for (const c of p.cars) for (const d of c.drivers) {
       const was = [];
@@ -989,7 +1045,58 @@
       if (was.length) l.push(memberName(d.uid) + " (" + c.name + "): " + was.join(", "));
     }
     vorschauDialog("Fehlende in Discord erinnern", `<p class="sp-kurz">Der Bot pingt alle an, bei denen noch Angaben fehlen. Laut Plan sind das:</p>${l.length ? `<ul class="sp-was">${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="tm-muted">Niemand – es ist alles eingetragen.</p>'}`,
-      "Jetzt erinnern", async () => { const x = await C.api("/stint/erinnern", { method: "POST", body: { id: p.id } }); C.toast(x.info, true); });
+      "Jetzt erinnern", senden);
+  }
+  // Nach dem Speichern: Fahrer neu im Auto oder ausgetragen → Nachricht zeigen, erst „Senden“ schickt sie
+  async function fahrerNachricht(id, key, neu, weg) {
+    if (!VS() || (!neu.length && !weg.length)) return;
+    const teile = [];
+    for (const [art, uids] of [["eingeteilt", neu], ["abmeldung", weg]]) {
+      if (!uids.length) continue;
+      try { (await vorschau("/stint/nachricht", { id, key, art, uids })).forEach(n => teile.push({ ...n, art, uids })); } catch (x) { /* kein Kanal o. ä.: dann geht auch nichts raus */ }
+    }
+    if (!teile.length) return;
+    const namen = (l) => l.map(memberName).join(", ");
+    await dc({ titel: "Discord Bescheid geben?", text: [neu.length ? "Eingetragen: <b>" + esc(namen(neu)) + "</b>." : "", weg.length ? "Ausgetragen: <b>" + esc(namen(weg)) + "</b>." : ""].filter(Boolean).join(" ") + " Gespeichert ist es schon. Soll der Bot diese Nachricht schicken?",
+      nachrichten: teile, knoepfe: [{ t: "Nicht senden" }, { t: "Senden", w: "senden", rot: true }],
+      aktion: async () => { for (const n of teile) { if (n.fertig) continue; await C.api("/stint/nachricht", { method: "POST", body: { id, key, art: n.art, uids: n.uids } }); n.fertig = true; } C.toast("In Discord gepostet", true); } });
+  }
+  // Was vor dem Speichern drin war, was jetzt drin ist (ohne mich selbst bei „neu“, wie im Worker)
+  const fahrerDiff = (vorher, jetzt) => ({ neu: jetzt.filter(u => !vorher.includes(u) && u !== S.me), weg: vorher.filter(u => !jetzt.includes(u)) });
+
+  /* ---------------- Automatische Nachrichten des Bots (NEU 18.12.2026) ---------------- */
+  async function ladeAuto(p) {
+    const el = document.getElementById("sp-auto");
+    if (!el || !VS()) return;
+    let a;
+    try { a = await C.api("/stint/auto?id=" + encodeURIComponent(p.id)); } catch (x) { el.innerHTML = ""; return; }
+    if (!document.body.contains(el)) return;
+    const k = kanalVon(a.kanal), ek = kanalVon(a.ek);
+    const zeilen = [];
+    if (!a.erinnernAn) zeilen.push(`<div class="sp-auto-z aus"><span class="sp-auto-t">–</span><span>Erinnerung an Fahrer mit fehlenden Angaben<small>in der Verwaltung ausgeschaltet</small></span><span></span></div>`);
+    a.erinnern.forEach((x, i) => zeilen.push(`<div class="sp-auto-z"><span class="sp-auto-t">${tagUhr(x.at)}</span><span>Erinnerung an Fahrer mit fehlenden Angaben (${x.tage === 1 ? "1 Tag" : x.tage + " Tage"} vorher)<small>${x.body ? "Kanal: # " + esc(ek || "–") + " · wird nur gesendet, wenn dann noch etwas fehlt" : "Im Moment fehlt nichts – dann geht nichts raus"}</small></span>${x.body ? `<button type="button" class="tm-btn sm" data-av="e${i}"><span>Vorschau</span></button>` : "<span></span>"}</div>`));
+    if (!a.stintsAn) zeilen.push(`<div class="sp-auto-z aus"><span class="sp-auto-t">–</span><span>„Gleich bist du dran“ vor jedem Stint<small>in der Verwaltung ausgeschaltet</small></span><span></span></div>`);
+    else if (a.stints.length) zeilen.push(`<div class="sp-auto-z"><span class="sp-auto-t">ab ${tagUhr(a.stints[0].at)}</span><span>„Gleich bist du dran“ – ${a.stints.length} ${a.stints.length === 1 ? "Nachricht" : "Nachrichten"}, jeweils ${a.vorlauf} Min. vor dem Stint<small>Kanal: # ${esc(k || "–")} · pingt den Fahrer an · Zeiten laut gespeichertem Plan</small></span><button type="button" class="tm-btn sm" data-av="s0"><span>Vorschau</span></button></div>`);
+    else zeilen.push(`<div class="sp-auto-z"><span class="sp-auto-t">–</span><span>„Gleich bist du dran“ vor jedem Stint<small>noch keine Stints geplant</small></span><span></span></div>`);
+    el.innerHTML = `<div class="tm-box sp-auto${a.an ? "" : " ist-aus"}">
+      <div class="sp-auto-kopf"><h5>Automatisch vom Bot</h5>
+        <label class="tm-switch"><input type="checkbox" id="sp-auto-an" ${a.an ? "checked" : ""}><span class="s"></span>${a.an ? "An für dieses Event" : "Aus für dieses Event"}</label></div>
+      <p class="sp-kurz">${a.an ? "Diese Nachrichten schickt der Bot ohne Knopfdruck. Mit „Vorschau“ siehst du genau, was rausgeht." : "Für dieses Event schickt der Bot nichts von selbst."}</p>
+      <div class="sp-auto-l">${zeilen.join("")}</div></div>`;
+    el.querySelectorAll("[data-av]").forEach(b => b.onclick = () => {
+      const x = b.dataset.av[0] === "e" ? a.erinnern[Number(b.dataset.av.slice(1))] : a.stints[0];
+      dc({ titel: x.tage ? "Erinnerung " + (x.tage === 1 ? "1 Tag" : x.tage + " Tage") + " vorher" : "„Gleich bist du dran“",
+        text: x.tage ? "So würde die Erinnerung am " + esc(tagUhr(x.at)) + " Uhr aussehen, wenn bis dahin nichts nachgetragen wird." : "Das ist die nächste, am " + esc(tagUhr(x.at)) + " Uhr. Die anderen sehen genauso aus, nur mit dem jeweiligen Fahrer und Stint.",
+        nachrichten: [{ kanal: x.kanal, body: x.body }], knoepfe: [{ t: "Schließen", rot: true }] });
+    });
+    const sw = document.getElementById("sp-auto-an");
+    sw.onchange = async () => {
+      sw.disabled = true;
+      const f = { name: p.name, trackId: p.trackId, trackName: p.trackName, mode: p.mode, dauerMin: p.dauerMin, runden: p.runden, vorlauf: p.vorlauf || 0, notiz: p.notiz || "", channel: p.channel || "", von: p.von || "", bis: p.bis || "", zeiten: p.zeiten || [], slots: p.slots || [], start: p.start, auto: sw.checked };
+      try { await C.api("/stint/event", { method: "POST", body: { id: p.id, event: f } }); p.auto = sw.checked; C.toast(sw.checked ? "Automatische Nachrichten für dieses Event an" : "Automatische Nachrichten für dieses Event aus", true); }
+      catch (x) { C.toast(x.message); }
+      ladeAuto(p);
+    };
   }
 
   /* ================================================================
@@ -1041,8 +1148,8 @@
       if (!car && $("#cf-ich").checked) c.drivers.push({ uid: S.me, name: C.ME.user.name, g61: g61Vorschlag(S.me, C.ME.user.name), pace: 0, fuel: 0 });
       $("#cf-save").disabled = true;
       try {
-        const r = await C.api("/stint/car", { method: "POST", body: { id: p.id, crev: car ? car.crev || 0 : undefined, car: c } });
-        C.toast(r.info, true);
+        const r = await C.api("/stint/car", { method: "POST", body: { id: p.id, crev: car ? car.crev || 0 : undefined, car: c, ...(VS() ? { still: true } : {}) } });
+        C.toast(VS() ? (car ? "Fahrzeug gespeichert" : "Fahrzeug angelegt") : r.info, true);
         S.key = null; S.dirty = false;
         location.hash = "stint/" + p.id + "/" + r.key;
       } catch (x) { C.toast(x.message); $("#cf-save").disabled = false; }
@@ -1163,7 +1270,7 @@
     };
     const j = $("#sp-join"), l = $("#sp-leave");
     if (j) j.onclick = () => mitfahren(true, j);
-    if (l) l.onclick = () => { if (confirm("Wirklich aus „" + c.name + "“ abmelden? Das Team bekommt eine Nachricht in Discord.")) mitfahren(false, l); };
+    if (l) l.onclick = () => abmelden(c, l);
   }
   function zeigeStep() {
     const body = $("#sp-body");
@@ -1198,13 +1305,15 @@
     saving = true;
     const stand = S.aend;
     c.schedule = rechne(c, null).rows.filter(x => !x.real).map(x => ({ i: x.i, u: x.uid, v: Math.round(x.von) }));
+    const vorher = ((S.plan.cars.find(x => x.key === c.key) || {}).drivers || []).map(d => d.uid);
     try {
-      const r = await C.api("/stint/car", { method: "POST", body: { id: S.id, crev: c.crev || 0, car: c } });
+      const r = await C.api("/stint/car", { method: "POST", body: { id: S.id, crev: c.crev || 0, car: c, ...(VS() ? { still: true } : {}) } });
       c.crev = r.crev;
       const i = S.plan.cars.findIndex(x => x.key === c.key);
       if (i >= 0) S.plan.cars[i] = kopie(c);
       if (S.aend === stand) { S.dirty = false; speicherStatus("✓ Gespeichert", "ok"); }
-      if (/benachrichtigt|fehlgeschlagen/.test(r.info || "")) C.toast(r.info, !/fehlgeschlagen/.test(r.info));
+      if (VS()) { const f = fahrerDiff(vorher, c.drivers.map(d => d.uid)); fahrerNachricht(S.id, c.key, f.neu, f.weg); }
+      else if (/benachrichtigt|fehlgeschlagen/.test(r.info || "")) C.toast(r.info, !/fehlgeschlagen/.test(r.info));
       if (S.draft === c && !S.dirty) zeichneKopf();
       if (window.F2FEvNav) window.F2FEvNav.refresh();
     } catch (x) {
@@ -1222,11 +1331,21 @@
     else { S.draft.crev = car.crev; S.draft.stops = car.stops; }
     renderCar();
   }
-  async function mitfahren(rein, b) {
+  // Abmelden: mit neuem Worker erst die Nachricht zeigen, dann „Abmelden und senden“ oder „Nur abmelden“ (NEU 18.12.2026)
+  async function abmelden(c, b) {
+    if (!VS()) { if (confirm("Wirklich aus „" + c.name + "“ abmelden? Das Team bekommt eine Nachricht in Discord.")) mitfahren(false, b); return; }
+    if (S.dirty) { clearTimeout(saveT); await autoSpeichern(); }
+    let n;
+    try { n = await vorschau("/stint/leave", { id: S.id, key: S.key }); } catch (x) { return C.toast(x.message); }
+    await dc({ titel: "Aus „" + c.name + "“ abmelden", text: n.length ? "Deine Stints werden frei. Diese Nachricht kann an das Team gehen:" : "Deine Stints werden frei. Es geht keine Nachricht raus (kein Discord-Kanal eingestellt).", nachrichten: n,
+      knoepfe: n.length ? [{ t: "Abbrechen" }, { t: "Nur abmelden", w: "still" }, { t: "Abmelden und senden", w: "senden", rot: true }] : [{ t: "Abbrechen" }, { t: "Abmelden", w: "still", rot: true }],
+      aktion: (w) => mitfahren(false, b, w === "still") });
+  }
+  async function mitfahren(rein, b, still) {
     if (S.dirty) { clearTimeout(saveT); await autoSpeichern(); }
     b.disabled = true;
     try {
-      const r = await C.api(rein ? "/stint/join" : "/stint/leave", { method: "POST", body: { id: S.id, key: S.key } });
+      const r = await C.api(rein ? "/stint/join" : "/stint/leave", { method: "POST", body: { id: S.id, key: S.key, ...(still && VS() ? { still: true } : {}) } });
       C.toast(r.info, true);
       S.dirty = false;
       if (rein) S.step = "verf";
@@ -1273,7 +1392,7 @@
       const name = memberName(uid);
       const d = { uid, name, g61: g61Vorschlag(uid, name), pace: 0, fuel: 0, src: "", quelle: "" };
       uebernimmG61(c, d);
-      c.drivers.push(d); dirty(); stepWerte(body);
+      c.drivers.push(d); dirty(); stepWerte(body); flush();
     };
     $$("tr[data-d]").forEach(tr => {
       const d = c.drivers[Number(tr.dataset.d)];
@@ -1283,7 +1402,7 @@
       tr.querySelector("[data-rmd]").onclick = () => {
         c.drivers.splice(Number(tr.dataset.d), 1);
         c.stints.forEach(s => { if (s.d === d.uid) s.d = ""; });
-        dirty(); stepWerte(body);
+        dirty(); stepWerte(body); flush();
       };
     });
     const gb = $("#sp-g61");

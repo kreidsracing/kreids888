@@ -107,6 +107,70 @@
     toastT = setTimeout(() => (t.className = "tm-toast"), 3800);
   }
 
+  /* ---------------- Discord-Vorschau (NEU 18.12.2026): jede Nachricht vorher sehen ----------------
+     Zeigt Nachrichten so, wie sie in Discord ankommen – genau der Text, den der Worker schicken würde. */
+  function dvMd(t, name) {
+    const inline = (z) => z
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\*([^*]+)\*/g, "<i>$1</i>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/&lt;@&amp;(\d+)&gt;/g, '<span class="dv-m">@Rolle</span>')
+      .replace(/&lt;@!?(\d+)&gt;/g, (_, id) => `<span class="dv-m">@${esc((name && name(id)) || "Fahrer")}</span>`);
+    return esc(String(t || "")).split("\n").map(z => /^### /.test(z) ? `<b class="dv-h">${inline(z.slice(4))}</b>`
+      : /^&gt; ?/.test(z) ? `<span class="dv-q">${inline(z.replace(/^&gt; ?/, ""))}</span>` : inline(z)).join("<br>");
+  }
+  function dvNachricht(n, o = {}) {
+    const b = (n && n.body) || {}, e = (b.embeds || [])[0] || null, md = (t) => dvMd(t, o.name);
+    const bild = (u) => esc(String(u || "").replace(/^https:\/\/f2f-motorsport\.com\//, "/"));
+    const zeit = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; const h = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? "Heute um " + h : d.toLocaleDateString("de-DE") + " " + h; };
+    const jetzt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    const felder = e && (e.fields || []).length ? `<div class="dv-felder">${e.fields.map(f => `<div class="dv-f${f.inline ? "" : " voll"}">${f.name && f.name !== "\u200B" ? `<b>${md(f.name)}</b>` : ""}<div>${md(f.value)}</div></div>`).join("")}</div>` : "";
+    const fuss = e && (e.footer || e.timestamp) ? `<div class="dv-fuss">${esc(e.footer ? e.footer.text : "")}${e.footer && e.timestamp ? " • " : ""}${e.timestamp ? zeit(e.timestamp) : ""}</div>` : "";
+    return `<div class="dv-msg"><img class="dv-ava" src="/team/bilder/f2f-logo.webp" alt="">
+      <div class="dv-main"><div class="dv-kopf"><b>F2F Bot</b><span class="dv-bot">BOT</span><time>Heute um ${jetzt}</time></div>
+        ${b.content ? `<div class="dv-inhalt">${md(b.content)}</div>` : ""}
+        ${e ? `<div class="dv-embed" style="--dc:#${Number(e.color == null ? 14750500 : e.color).toString(16).padStart(6, "0")}"><div class="dv-e-in">
+          ${e.author ? `<div class="dv-autor">${e.author.icon_url ? `<img src="${bild(e.author.icon_url)}" alt="" onerror="this.remove()">` : ""}<span>${esc(e.author.name || "")}</span></div>` : ""}
+          ${e.title ? `<div class="dv-titel">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${md(e.title)}</a>` : md(e.title)}</div>` : ""}
+          ${e.description ? `<div class="dv-text">${md(e.description)}</div>` : ""}
+          ${felder}${e.image && e.image.url ? `<img class="dv-bild" src="${bild(e.image.url)}" alt="" onerror="this.remove()">` : ""}${fuss}</div>
+          ${e.thumbnail && e.thumbnail.url ? `<img class="dv-thumb" src="${bild(e.thumbnail.url)}" alt="" onerror="this.remove()">` : ""}</div>` : ""}
+      </div></div>`;
+  }
+  // o: { titel, text, nachrichten: [{ kanal, body, ueber }], knoepfe: [{ t, w, rot }], aktion(w), kanal(id) → Name, name(uid) → Name }
+  // Antwort: der Wert des gedrückten Knopfs (null = abgebrochen). aktion läuft vorher; schlägt sie fehl, bleibt das Fenster offen.
+  let dvOffen = null;
+  function dvDialog(o) {
+    if (dvOffen) dvOffen(null);
+    return new Promise((fertig) => {
+      const d = document.createElement("div");
+      d.className = "dv-dlg";
+      const n = o.nachrichten || [];
+      d.innerHTML = `<div class="dv-dlg-in" role="dialog" aria-modal="true" aria-label="${esc(o.titel)}">
+        <h4>${esc(o.titel)}</h4>${o.text ? `<p class="dv-dlg-txt">${o.text}</p>` : ""}
+        ${n.map(x => `${x.ueber ? `<div class="dv-ueber">${esc(x.ueber)}</div>` : ""}<div class="dv-ziel">${o.kanal && x.kanal && o.kanal(x.kanal) ? "Kanal: # " + esc(o.kanal(x.kanal)) : "Nachricht in Discord"}</div>${dvNachricht(x, o)}`).join("")}
+        <div class="dv-dlg-akt">${(o.knoepfe || []).map((k, i) => `<button type="button" class="tm-btn${k.rot ? " red" : ""}" data-k="${i}"><span>${esc(k.t)}</span></button>`).join("")}</div></div>`;
+      document.body.appendChild(d);
+      const zu = (w) => { d.remove(); document.removeEventListener("keydown", taste); if (dvOffen === schliessen) dvOffen = null; fertig(w); };
+      const schliessen = (w) => zu(w);
+      dvOffen = schliessen;
+      const taste = (e) => { if (e.key === "Escape") zu(null); };
+      document.addEventListener("keydown", taste);
+      d.onclick = (e) => { if (e.target === d) zu(null); };
+      const knoepfe = [...d.querySelectorAll("[data-k]")];
+      knoepfe.forEach(b => b.onclick = async () => {
+        const k = o.knoepfe[Number(b.dataset.k)], w = k.w === undefined ? null : k.w;
+        if (w === null || !o.aktion) return zu(w);
+        knoepfe.forEach(x => (x.disabled = true));
+        try { await o.aktion(w); zu(w); }
+        catch (x) { toast(x.message); knoepfe.forEach(y => (y.disabled = false)); }
+      });
+      const haupt = knoepfe.find(b => b.classList.contains("red")) || knoepfe[knoepfe.length - 1];
+      if (haupt) haupt.focus();
+    });
+  }
+
   /* ---------------- Nutzung mitzählen (für Admin-Bereich „Nutzung") ---------------- */
   const NUTZ = { b: {}, neu: true, offen: false };
   function merke(id) {
@@ -767,7 +831,7 @@
     if (id === "trainer" && ME.panels.trainer && window.F2FTrainer)
       return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn });
     if ((id === "stint" || id.startsWith("stint/")) && ME.panels.stint && window.F2FStint)
-      return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(6));
+      return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME, discord: { dialog: dvDialog, nachricht: dvNachricht } }, id.slice(6));
     if (id === "livery" && livery && window.F2FLivery)   // NEU (16.12.2026)
       return window.F2FLivery.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME });
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
@@ -1497,12 +1561,12 @@
   const GRUENDE = { urlaub: "🏖️ Im Urlaub", nv: "⛔ Nicht verfügbar", keinezeit: "⏳ Keine Zeit", sonst: "✏️ Sonstiges", keine: "🔒 Keine Angabe" };
   const wann = (ms) => new Date(ms).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " Uhr";
 
-  function abwFormular(el, nachher) {
+  function abwFormular(el, nachher, vs) {
     const heute = new Date().toLocaleDateString("sv-SE");
     el.innerHTML = `
       <div class="tm-box" style="margin-top:16px">
         <h5>Abwesenheit eintragen</h5>
-        <p class="hint">Wird im Team-Discord gepostet und erscheint unter „Abwesenheiten". In Discord geht es auch mit <b>/abwesend</b>.</p>
+        <p class="hint">${vs ? "Erscheint unter „Abwesenheiten“. Bevor etwas im Team-Discord gepostet wird, siehst du die Nachricht." : "Wird im Team-Discord gepostet und erscheint unter „Abwesenheiten\"."} In Discord geht es auch mit <b>/abwesend</b>.</p>
         <div class="tm-row"><label for="ab-grund">Grund</label>
           <select class="tm-select" id="ab-grund">${Object.entries(GRUENDE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
         <div class="tm-row"><label for="ab-text">Hinweis<small>optional</small></label><input class="tm-input" id="ab-text" maxlength="120" placeholder="z. B. Familienfeier, Spätschicht …"></div>
@@ -1513,9 +1577,19 @@
     const b = document.getElementById("ab-save");
     b.onclick = async () => {
       const v = (id) => document.getElementById(id).value;
+      const daten = { grund: v("ab-grund"), text: v("ab-text"), von: v("ab-vd") + "T" + v("ab-vz"), bis: v("ab-bd") + "T" + v("ab-bz") };
       b.disabled = true;
       try {
-        const r = await api("/abwesend", { method: "POST", body: { grund: v("ab-grund"), text: v("ab-text"), von: v("ab-vd") + "T" + v("ab-vz"), bis: v("ab-bd") + "T" + v("ab-bz") } });
+        // NEU (18.12.2026): erst zeigen, was in Discord gepostet würde
+        const vor = vs ? await api("/abwesend", { method: "POST", body: { ...daten, vorschau: true } }) : null;
+        if (vor && vor.vorschau && vor.vorschau.length) {
+          b.disabled = false;
+          await dvDialog({ titel: "Abwesenheit eintragen", text: "Diese Nachricht geht in den Abwesenheiten-Kanal:", nachrichten: vor.vorschau,
+            knoepfe: [{ t: "Abbrechen" }, { t: "Nur eintragen", w: "still" }, { t: "Eintragen und senden", w: "senden", rot: true }],
+            aktion: async (w) => { const r = await api("/abwesend", { method: "POST", body: { ...daten, ...(w === "still" ? { still: true } : {}) } }); toast(w === "still" ? "Abwesenheit eingetragen, ohne Discord" : r.info, true); nachher(); } });
+          return;
+        }
+        const r = await api("/abwesend", { method: "POST", body: daten });
         toast(r.info, true); nachher();
       } catch (e) { toast(e.message); b.disabled = false; }
     };
@@ -1541,11 +1615,20 @@
       <div class="td-label">Demnächst</div>
       <div class="ta-list">${bald.length ? bald.map(zeile).join("") : '<p class="tm-muted" style="padding:14px 16px">Nichts geplant.</p>'}</div>
       <div id="abw-form"></div>`;
-    abwFormular(document.getElementById("abw-form"), () => renderAbwesend());
+    abwFormular(document.getElementById("abw-form"), () => renderAbwesend(), !!d.vorschau);
     box.querySelectorAll("[data-abdel]").forEach(b => b.onclick = async () => {
-      if (!confirm("Abwesenheit löschen?")) return;
-      try { const r = await api("/abwesend/delete", { method: "POST", body: { id: b.dataset.abdel } }); toast(r.info || "Gelöscht", r.ok !== false); renderAbwesend(); }
-      catch (e) { toast(e.message); }
+      try {
+        // NEU (18.12.2026): bei einer laufenden Abwesenheit postet der Bot „ist wieder da“ – vorher zeigen
+        const vor = d.vorschau ? await api("/abwesend/delete", { method: "POST", body: { id: b.dataset.abdel, vorschau: true } }) : null;
+        if (vor && vor.vorschau && vor.vorschau.length) {
+          await dvDialog({ titel: "Abwesenheit löschen", text: "Beim Löschen kann diese Nachricht in den Abwesenheiten-Kanal gehen:", nachrichten: vor.vorschau,
+            knoepfe: [{ t: "Abbrechen" }, { t: "Nur löschen", w: "still" }, { t: "Löschen und senden", w: "senden", rot: true }],
+            aktion: async (w) => { const r = await api("/abwesend/delete", { method: "POST", body: { id: b.dataset.abdel, ...(w === "still" ? { still: true } : {}) } }); toast(r.info || "Gelöscht", r.ok !== false); renderAbwesend(); } });
+          return;
+        }
+        if (!confirm("Abwesenheit löschen?")) return;
+        const r = await api("/abwesend/delete", { method: "POST", body: { id: b.dataset.abdel } }); toast(r.info || "Gelöscht", r.ok !== false); renderAbwesend();
+      } catch (e) { toast(e.message); }
     });
   }
 

@@ -2802,3 +2802,48 @@ a.st3-warn{text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){.sp-blink{animation:none}}
 .sp-sw3-leg i.v1{background:rgba(255,176,32,.5)}
 @media (max-width:860px){.sp-wz3-fuss{padding:10px 12px;gap:10px}.sp-wz3-sum small{display:none}.sp-wz3-sum{min-width:0}}
+/* ===== DISCORD-VORSCHAU (NEU 18.12.2026): jede Nachricht vorher sehen ===== */
+.dv-dlg{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px}
+.dv-dlg-in{width:min(680px,100%);max-height:88vh;overflow:auto;background:#13151b;border:1px solid #2f3440;border-radius:18px;padding:20px 22px 0;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.dv-dlg-in h4{margin:0 0 8px;font-family:var(--disp);font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:.02em}
+.dv-dlg-txt{margin:0 0 10px;color:var(--steel);font-size:14px;line-height:1.5}
+.dv-dlg-txt b{color:#fff}
+.dv-dlg-akt{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px;padding:14px 0 18px;background:linear-gradient(rgba(19,21,27,0),#13151b 28%)}
+.dv-ueber{margin:16px 0 2px;font-family:var(--disp);font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#fff}
+.dv-ziel{font-size:12px;color:#949ba4;margin:6px 0}
+.dv-msg{display:flex;gap:14px;padding:12px 14px;border-radius:10px;background:#313338;color:#dbdee1;font:15px/1.375 "gg sans","Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;text-align:left}
+.dv-ava{width:40px;height:40px;border-radius:50%;background:#fff;flex:none;object-fit:cover}
+.dv-main{min-width:0;flex:1}
+.dv-kopf{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dv-kopf b{color:#f2f3f5;font-weight:600}
+.dv-bot{background:#5865f2;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;line-height:15px}
+.dv-kopf time{font-size:12px;color:#949ba4}
+.dv-inhalt{margin-top:2px;word-break:break-word}
+.dv-m{background:rgba(88,101,242,.3);color:#c9cdfb;border-radius:3px;padding:0 2px;font-weight:500}
+.dv-embed{display:flex;gap:16px;margin-top:6px;max-width:520px;background:#2b2d31;border-left:4px solid var(--dc);border-radius:4px;padding:10px 14px 14px 12px}
+.dv-e-in{min-width:0;flex:1;display:grid;gap:6px;align-content:start}
+.dv-autor{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#f2f3f5}
+.dv-autor img{width:24px;height:24px;border-radius:50%}
+.dv-titel{font-weight:600;font-size:16px;color:#f2f3f5}
+.dv-titel a,.dv-text a,.dv-f a,.dv-inhalt a{color:#00a8fc;text-decoration:none}
+.dv-text{font-size:14px;color:#dbdee1;word-break:break-word}
+.dv-text code,.dv-f code{background:#1e1f22;border-radius:3px;padding:0 3px;font-size:85%}
+.dv-h{font-size:16px;color:#f2f3f5;display:inline-block;margin-top:4px}
+.dv-q{display:inline-block;border-left:4px solid #4e5058;padding-left:10px}
+.dv-felder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;margin-top:2px}
+.dv-f{font-size:14px;min-width:0;word-break:break-word}
+.dv-f.voll{grid-column:1/-1}
+.dv-f b{display:block;font-weight:600;color:#f2f3f5;margin-bottom:2px}
+.dv-thumb{width:80px;height:80px;border-radius:4px;object-fit:contain;flex:none}
+.dv-bild{max-width:100%;border-radius:4px}
+.dv-fuss{font-size:12px;color:#949ba4}
+@media (max-width:600px){.dv-dlg{padding:0;align-items:flex-end}.dv-dlg-in{padding:16px 14px 0;border-radius:16px 16px 0 0;max-height:92vh}.dv-msg{padding:10px;gap:10px}.dv-ava{width:32px;height:32px}.dv-thumb{width:48px;height:48px}.dv-felder{grid-template-columns:repeat(2,minmax(0,1fr))}.dv-embed{padding:8px 10px 10px;gap:10px}}
+/* automatische Nachrichten auf der Event-Seite */
+.sp-auto-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sp-auto-kopf h5{margin:0}
+.sp-auto-l{display:grid;gap:8px;margin-top:10px}
+.sp-auto-z{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.sp-auto-z small{display:block;color:var(--steel);font-size:12px;margin-top:2px}
+.sp-auto-t{font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
+.sp-auto.ist-aus .sp-auto-l,.sp-auto-z.aus{opacity:.45}
+@media (max-width:700px){.sp-auto-z{grid-template-columns:minmax(0,1fr) auto}.sp-auto-t{grid-column:1/-1}}
