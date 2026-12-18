@@ -643,7 +643,9 @@
   // alte Adressen (Lesezeichen, Links in Discord-Posts) auf die neue Ordnung umleiten
   // (Objekte ohne Prototyp: #constructor, #__proto__, #toString liefern sonst Object-Methoden und die Seite bleibt leer)
   const ALT_ADR = Object.assign(Object.create(null), { aktivitaet: "auswertung/aktivitaet", nutzung: "auswertung/nutzung", limits: "auswertung/limits", "news-schreiben": "inhalte/news",
-    fahrerprofile: "inhalte/profile", "kalender-admin": "inhalte/kalender", admin: "team-zugang", posts: "discord-posts/g61-posts", woche: "garage61/training" });
+    fahrerprofile: "inhalte/profile", "kalender-admin": "inhalte/kalender", admin: "team-zugang", posts: "discord-posts/g61-posts", woche: "garage61/training",
+    garage61: "garage61/rennen", "garage61/woche": "garage61/training", "garage61/fleiss": "garage61/training", "garage61/trips": "garage61/training", "garage61/board": "garage61/bestzeiten",
+    trainer: "trainer/live", setup: "setup/berater" });   // NEU (18.12.2026): Garage 61, Team-Trainer, Setup-Hilfe mit festen Reitern
   // für die Nutzungs-Statistik die bisherigen Namen weiterverwenden
   const MERKE_ALS = Object.assign(Object.create(null), { "inhalte/news": "news-schreiben", "inhalte/profile": "fahrerprofile", "inhalte/kalender": "kalender-admin", "auswertung/aktivitaet": "aktivitaet",
     "auswertung/nutzung": "nutzung", "auswertung/limits": "limits", "discord-posts/g61-posts": "posts" });
@@ -663,10 +665,15 @@
     if (ren.length) B.push({ k: "rennen", ic: "flag", t: "Rennen", d: ren.map(x => x[1]).join(" · "), tabs: ren, zahl: "rennen" });
     if (P.stint) B.push({ k: "live", ic: "eye", t: "Live", d: "Spotting · wer fährt", tabs: [["spotting", "Spotting"]], zahl: "live" });
     if (gast) return B;
-    const tr = [];
-    if (P.garage61) tr.push(["garage61", "Garage 61"]);
-    Object.keys(PANELS).filter(p => P[p] && !["garage61", "links", "stint", "livery"].includes(p)).forEach(p => tr.push([p, PANELS[p].title]));
-    if (tr.length) B.push({ k: "training", ic: "gauge", t: "Training", d: tr.map(x => x[1]).join(" · "), tabs: tr });
+    // NEU (18.12.2026): statt „Training“ drei eigene Punkte – Garage 61, Team-Trainer, Setup-Hilfe (je eine Reiterleiste oben)
+    if (P.garage61) B.push({ k: "garage61", ic: "garage61", t: "Garage 61", d: "Rennen · Training · Bestzeiten",
+      tabs: [["garage61/rennen", "Nächstes Rennen"], ["garage61/training", "Training"], ["garage61/bestzeiten", "Bestzeiten"], ["garage61/ratings", "iRating"]] });
+    if (P.trainer) {
+      B.push({ k: "trainer", ic: "trainer", t: "Team-Trainer", d: "Live-Coach · Streckenvergleich",
+        tabs: [["trainer/live", "Live-Coach"], ["trainer/vergleich", "Streckenvergleich"], ["trainer/anleitung", "Anleitung"]] });
+      B.push({ k: "setup", ic: "wrench", t: "Setup-Hilfe", d: "Berater · Optimizer · Vergleich",
+        tabs: [["setup/berater", "Setup-Berater"], ["setup/optimizer", "Setup-Optimizer"], ["setup/vergleich", "Setup-Vergleich"], ["setup/anleitung", "Anleitung"]] });
+    }
     const tm = SECTIONS.map(s => [s.id, s.label]);
     if (P.links) tm.push(["links", "Links"]);
     B.push({ k: "team", ic: "people", t: "Team", d: "News · Profil · Bilder", tabs: tm });
@@ -682,7 +689,9 @@
     if (!a) return "start";
     if (a === "stint" || a === "abwesend") return "rennen";
     if (a === "spotting") return "live";
-    if (a === "garage61" || (Object.hasOwn(PANELS, a) && !["links", "stint", "livery"].includes(a))) return "training";
+    if (a === "garage61") return "garage61";
+    if (a === "trainer") return "trainer";
+    if (a === "setup") return "setup";
     if (SECTIONS.some(s => s.id === a) || a === "links") return "team";
     if (VERW.some(v => v[0] === a)) return "verwaltung";
     if (a === "streamkalender" || a === "instagram") return "kreids";
@@ -702,11 +711,11 @@
     }
     return h;
   }
-  // Handy: Leiste unten – Start, Rennen, Live, Training und „Mehr“ (dort stehen alle Bereiche)
+  // Handy: Leiste unten – Start, Rennen, Live, Garage 61 und „Mehr“ (dort stehen alle Bereiche)
   function handyLeiste(B, g) {
     const el = document.getElementById("mb3");
     if (!el) return;
-    const haupt = ["start", "rennen", "live", "training"];
+    const haupt = ["start", "rennen", "live", "garage61"];
     const rest = B.filter(b => !haupt.includes(b.k));
     let h = B.filter(b => haupt.includes(b.k)).map(b => `<a class="${b.k === g ? "on" : ""}" href="${bereichHref(b)}">${ICONS[b.ic]}<span>${esc(b.t)}</span>${b.zahl ? `<em class="nv3-z ${b.zahl}" data-zahl="${b.zahl}" hidden></em>` : ""}</a>`).join("");
     if (rest.length === 1) h += `<a class="${rest[0].k === g ? "on" : ""}" href="${bereichHref(rest[0])}">${ICONS[rest[0].ic]}<span>${esc(rest[0].t)}</span></a>`;
@@ -805,7 +814,7 @@
     navZahlen();
     ladeEvNav(false);
     if (!liveT) liveTakt();
-    if (!id.startsWith("garage61")) merke(MERKE_ALS[id] || (id.startsWith("stint/") ? "stint" : id.startsWith("spotting/") ? "spotting" : id.split("/")[0] || "dashboard"));
+    if (!id.startsWith("garage61")) merke(MERKE_ALS[id] || (id.startsWith("stint/") ? "stint" : id.startsWith("spotting/") ? "spotting" : id.startsWith("setup/") ? "trainer" : id.split("/")[0] || "dashboard"));
     if (id.startsWith("garage61/") && ME.panels.garage61) return renderG61(id.slice(9));
     if (ME.isAdmin) {
       if (id === "discord-posts/g61-posts") return renderVerw("discord-posts", renderPosts);
@@ -823,8 +832,8 @@
     if (id === "abwesend") return renderAbwesend();
     if (id === "links" && ME.panels.links) return renderLinks();
     if (id === "garage61" && ME.panels.garage61) return renderG61();
-    if (id === "trainer" && ME.panels.trainer && window.F2FTrainer)
-      return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn });
+    if ((id.startsWith("trainer/") || id.startsWith("setup/")) && ME.panels.trainer && window.F2FTrainer)   // GEÄNDERT (18.12.2026): Reiter kommt aus der Adresse
+      return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn }, id);
     if ((id === "stint" || id.startsWith("stint/")) && ME.panels.stint && window.F2FStint)
       return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME, discord: { dialog: dvDialog, nachricht: dvNachricht } }, id.slice(6));
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
@@ -2139,9 +2148,7 @@
     merke("g61-" + tab);
     days = days || 7;
     main().innerHTML = panelHead("garage61", "Garage 61") + `
-      <div class="g6-tabs">${[["rennen", "Nächstes Rennen"], ["training", "Training"], ["bestzeiten", "Bestzeiten"], ["ratings", "iRating"]].map(([k, t]) => `<button type="button" data-tab="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("")}</div>
-      <div id="g61b"><div class="tm-loading"><span></span><span></span><span></span></div></div>`;
-    main().querySelectorAll("[data-tab]").forEach(b => b.onclick = () => renderG61(b.dataset.tab, days));
+      <div id="g61b"><div class="tm-loading"><span></span><span></span><span></span></div></div>`;   // GEÄNDERT (18.12.2026): Reiter stehen oben in der Bereichsleiste
     if (tab === "training") return renderTraining(days);
     if (tab === "bestzeiten") return renderBestzeiten();
     if (tab === "ratings") return renderRatings();
@@ -2550,7 +2557,7 @@
         <div class="tm-row"><div class="lbl">Team-Rollen<small>dürfen sich einloggen</small></div>${picker("teamRoles")}</div>
         <div class="tm-row"><div class="lbl">Admin-Rollen<small>sehen alles + diese Seite</small></div>${picker("adminRoles")}</div>
         ${Array.isArray(cfg.gastRoles) ? `<div class="tm-row"><div class="lbl">Gast-Rollen<small>Gastfahrer: sehen nur Events, Spotting und Stintplaner</small></div>${picker("gastRoles")}</div>
-        <p class="hint">Gastfahrer dürfen sich einloggen und im Stintplaner alles, was ein Fahrer darf. Sie sehen kein Start, Training, Team News, Mein Profil, Links und keine Abwesenheiten und stehen nicht bei den Fahrerprofilen. Wer auch eine Team-Rolle hat, zählt als Teammitglied.</p>`
+        <p class="hint">Gastfahrer dürfen sich einloggen und im Stintplaner alles, was ein Fahrer darf. Sie sehen kein Start, Garage 61, Team-Trainer, Setup-Hilfe, Team News, Mein Profil, Links und keine Abwesenheiten und stehen nicht bei den Fahrerprofilen. Wer auch eine Team-Rolle hat, zählt als Teammitglied.</p>`
         : '<p class="hint">Gast-Rollen (Gastfahrer sehen nur Events, Spotting und Stintplaner) gibt es erst, wenn der Team-Server auf dem neuen Stand ist.</p>'}
       </div>
 

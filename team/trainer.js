@@ -9,6 +9,12 @@
   let root = null;
   let pollT = null, offT = null, setupT = null, saveT = null;
   let tab = "live";
+  let teil = "trainer";      // NEU (18.12.2026): "trainer" = Team-Trainer, "setup" = Setup-Hilfe (eigener Punkt im Menü)
+  // Adresse im Dashboard -> [Reiter, Teil]
+  const ADR = {
+    "trainer/live": ["live", "trainer"], "trainer/vergleich": ["vergleich", "trainer"], "trainer/anleitung": ["anleitung", "trainer"],
+    "setup/berater": ["setup", "setup"], "setup/optimizer": ["optimizer", "setup"], "setup/vergleich": ["svergleich", "setup"], "setup/anleitung": ["anleitung", "setup"],
+  };
   let lastLog = 0;
   let st = null;            // letzter Status vom Helfer
   let settings = null, voices = [];
@@ -50,11 +56,12 @@
 
   function unmount() { alive++; stopTimers(); vgCleanup(); root = null; }
 
-  async function mount(el, ctx) {
+  async function mount(el, ctx, adr) {
     unmount();
     C = ctx; root = el;
+    if (adr) { const a = ADR[adr] || (String(adr).startsWith("setup") ? ["setup", "setup"] : ["live", "trainer"]); tab = a[0]; teil = a[1]; }
     const my = alive;
-    root.innerHTML = C.panelHead("trainer", "Team-Trainer", '<span class="tm-badge">v2</span>') +
+    root.innerHTML = (teil === "setup" ? C.panelHead("wrench", "Setup-Hilfe", '<span class="tm-badge">v2</span>') : C.panelHead("trainer", "Team-Trainer", '<span class="tm-badge">v2</span>')) +
       '<div id="kt"><div class="tm-loading"><span></span><span></span><span></span></div></div>';
     try {
       st = await hcall("/status", {}, 2500);
@@ -130,12 +137,7 @@
         <span class="kt-sp"></span>
         ${btn2("Helfer beenden", 'id="kt-quit"')}
       </div>
-      <div class="g6-tabs kt-tabs">
-        ${[["live", "Live-Coach"], ["setup", "Setup-Berater"], ["optimizer", "Setup-Optimizer"], ["svergleich", "Setup-Vergleich"], ["vergleich", "Streckenvergleich"], ["anleitung", "Anleitung"]]
-          .map(([k, t]) => `<button type="button" data-kt="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("")}
-      </div>
-      <div id="kt-tab"></div>`;
-    box.querySelectorAll("[data-kt]").forEach(b => b.onclick = () => { tab = b.dataset.kt; renderApp(); });
+      <div id="kt-tab"></div>`;   // GEÄNDERT (18.12.2026): Reiter stehen oben in der Leiste vom Dashboard (Team-Trainer / Setup-Hilfe)
     document.getElementById("kt-quit").onclick = async () => {
       if (!confirm("Helfer beenden? Der Coach stoppt dann.")) return;
       try { await post("/quit"); } catch (e) { /* egal */ }
@@ -2442,8 +2444,29 @@
     ]],
   ];
 
+  // NEU (18.12.2026): Anleitung aufgeteilt – Team-Trainer (Live-Coach, Streckenvergleich) und Setup-Hilfe (Berater, Optimizer, Vergleich)
+  const GT = Object.fromEntries(GUIDE);
+  const GUIDE_TEIL = {
+    trainer: [
+      ["Schnellstart", GT["Schnellstart"].slice(0, 2)],
+      ["Helfer", GT["So funktioniert v2"]],
+      ...["Live-Coach · Referenzrunde", "Live-Coach · Ausgabe", "Live-Coach · Stimme und Töne", "Live-Coach · Ab wann und worauf", "Live-Coach · Feineinstellung", "Streckenvergleich"].map(t => [t, GT[t]]),
+      ["Wenn etwas nicht geht", GT["Wenn etwas nicht geht"]],
+    ],
+    setup: [
+      ["Schnellstart", ["„Setup-Berater“: „Setup live lesen“ einschalten, ins Auto setzen, einstellen was stört – du bekommst die Werte zum Ändern."]],
+      ["Helfer", GT["So funktioniert v2"].filter(x => x[0] !== "Tab offen lassen?")],
+      ...["Setup-Berater", "Setup-Optimizer", "Setup-Vergleich"].map(t => [t, GT[t]]),
+      ["Wenn etwas nicht geht", [
+        GT["Wenn etwas nicht geht"].find(x => x[0] === "„Helfer ist nicht gestartet“"),
+        ["„Warte auf iRacing“", "iRacing läuft nicht oder du sitzt nicht im Auto. Sobald du drin sitzt, wird das Setup von selbst gelesen."],
+        GT["Wenn etwas nicht geht"].find(x => x[0] === "Python spinnt"),
+      ]],
+    ],
+  };
+
   function renderGuide() {
-    document.getElementById("kt-tab").innerHTML = GUIDE.map(([t, items]) => `
+    document.getElementById("kt-tab").innerHTML = (GUIDE_TEIL[teil] || GUIDE).map(([t, items]) => `
       <div class="tm-box kt-guide"><h5>${C.esc(t)}</h5>
         ${items.map(it => Array.isArray(it)
           ? `<div class="kt-gi"><b>${C.esc(it[0])}</b><span>${C.esc(it[1])}</span></div>`
