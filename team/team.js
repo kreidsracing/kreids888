@@ -50,6 +50,10 @@
     eye: I('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     stint: I('<path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11M14 13h3M14 16h3"/><path d="M6.5 6.5h.01"/>'),
     gauge: I('<path d="M3.5 18a9 9 0 1 1 17 0"/><path d="M12 15l4.5-5.5"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/>'),
+    // NEU (18.12.2026): Suche oben, „Mehr“ in der Handy-Leiste, Hinweis-Symbol bei „Das musst du tun“
+    search: I('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+    mehr: I('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
+    warn: I('<path d="M12 7v6M12 17h.01"/>'),
   };
 
   // Bereiche im Dashboard (alle Teammitglieder) – vorerst Platzhalter
@@ -168,7 +172,10 @@
     if (window.F2FTrainer) window.F2FTrainer.unmount();
     const inside = ME.loggedIn && ME.access;
     barNav.hidden = true;   // GEÄNDERT (02.12.2026): alte öffentliche Teamseite wird nicht mehr gezeigt
-    if (!inside) return renderLoginDirekt();
+    if (!inside) {   // NEU (18.12.2026): ohne Zugang keine Suche, keine Live-Anzeige, keine Handy-Leiste
+      ["mb3", "tb3-search", "tb3-live"].forEach(i => { const el = document.getElementById(i); if (el) el.hidden = true; });
+      return renderLoginDirekt();
+    }
     try { sessionStorage.removeItem("f2f_login_versuch"); } catch (e) { /* egal */ }
     renderShell();
   }
@@ -473,36 +480,44 @@
   /* ================================================================
      DASHBOARD (nach Login)
      ================================================================ */
-  /* ---------------- Seitenleiste: kommende Events (Stintplaner) ---------------- */
+  /* ---------------- Events (Stintplaner) und Live: für die Zahlen im Menü, die Anzeige oben und die Startseite ---------------- */
+  // GEÄNDERT (18.12.2026): Die Events stehen nicht mehr als Liste im Menü – sie kommen auf die Startseite und unter „Rennen“.
   let EVNAV = null, EVNAV_AT = 0, EVLIVE = null, liveT = null;
-  // Gruppe „Rennen": Events, Spotting (mit Live-Zahl), Abwesenheiten, darunter die kommenden Events
-  function evNavHtml(id) {
-    const meinId = ME.user.id, now = Date.now();
-    const lnk = (href, inner, on, cls = "") => `<a class="td-link td-ev ${cls}${on ? " on" : ""}" href="#${href}">${inner}</a>`;
-    const aktiv = (EVLIVE || []).filter(r => r.aktiv).length;
-    let h = lnk("stint", `${ICONS.calendar}<span>Events</span>`, id === "stint" || id === "stint/neu", "td-ev-top");
-    h += lnk("spotting", `${ICONS.eye}<span>Spotting</span>${aktiv ? `<span class="td-live"><i></i>${aktiv} live</span>` : ""}`, id === "spotting" || id.startsWith("spotting/"), "td-ev-top");
-    if (!ME.gast) h += lnk("abwesend", `${ICONS.clock}<span>Abwesenheiten</span>`, id === "abwesend", "td-ev-top");   // Gastfahrer: nur Events und Spotting
-    if (!EVNAV) h += '<div class="td-ev-leer">Lädt …</div>';
-    else {
-      const ende = (p) => Math.max(p.start, ...p.cars.map(c => c.start || p.start)) + (p.mode === "zeit" ? p.dauerMin * 60000 : 6 * 3600000);
-      const kommend = EVNAV.filter(p => ende(p) + 3600000 > now).sort((a, b) => a.start - b.start).slice(0, 5);
-      for (const p of kommend) {
-        const auto = p.cars.find(c => c.drivers.includes(meinId));
-        const fehlt = auto && p.av && p.av[meinId] === false;
-        const live = now >= p.start && now < ende(p);
-        const tag = new Date(p.start).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
-        const autoHref = auto ? "stint/" + p.id + "/" + auto.key : "";
-        const on = (id === "stint/" + p.id || id.startsWith("stint/" + p.id + "/")) && !(auto && id.startsWith(autoHref));
-        h += lnk("stint/" + p.id, `<span class="td-ev-tag${live ? " live" : ""}">${live ? "LIVE" : tag}</span><span class="td-ev-name">${esc(p.name)}</span>${fehlt ? '<b class="td-ev-mark warn" title="Deine Verfügbarkeit fehlt">!</b>' : auto ? '<b class="td-ev-mark" title="Du fährst mit"></b>' : ""}`, on);
-        if (auto) {
-          h += lnk(autoHref, `${ICONS.car}<span>Mein Fahrzeug</span>`, id === autoHref, "td-ev-sub");
-          h += lnk(autoHref + "/plan", `${ICONS.clock}<span>Mein Stintplan</span>`, id === autoHref + "/plan", "td-ev-sub");
-        }
-      }
-      if (!kommend.length) h += '<div class="td-ev-leer">Kein Event geplant</div>';
-    }
-    return h;
+  const evEnde = (p) => Math.max(p.start, ...p.cars.map(c => c.start || p.start)) + (p.mode === "zeit" ? p.dauerMin * 60000 : 6 * 3600000);
+  const meinAutoIn = (p) => p.cars.find(c => c.drivers.includes(ME.user.id));
+  // kommende Events, bei denen ich in einem Auto bin und meine Verfügbarkeit noch fehlt
+  function fehlendeAngaben() {
+    const now = Date.now(), ich = ME.user.id;
+    return (EVNAV || []).filter(p => evEnde(p) > now && meinAutoIn(p) && p.av && p.av[ich] === false).sort((a, b) => a.start - b.start);
+  }
+  // Zahlen im Menü (links und Handy-Leiste) und Live-Anzeige oben auffrischen
+  function navZahlen() {
+    if (!ME || !ME.user) return;
+    const fehlt = fehlendeAngaben().length;
+    const aktiv = (EVLIVE || []).filter(r => r.aktiv);
+    document.querySelectorAll('[data-zahl="rennen"]').forEach(el => {
+      el.textContent = fehlt || "";
+      el.hidden = !fehlt;
+      el.title = fehlt ? "Deine Verfügbarkeit fehlt bei " + fehlt + (fehlt === 1 ? " Event" : " Events") : "";
+    });
+    document.querySelectorAll('[data-zahl="live"]').forEach(el => {
+      el.innerHTML = aktiv.length ? `<i></i>${aktiv.length}` : "";
+      el.hidden = !aktiv.length;
+      el.title = aktiv.length ? aktiv.length + " gerade live" : "";
+    });
+    liveOben(aktiv);
+  }
+  // Kopfleiste: „● 1 live · Tobi · Monza · Ansehen →“ (nur wenn jemand fährt)
+  function liveOben(aktiv) {
+    const el = document.getElementById("tb3-live");
+    if (!el) return;
+    const drin = ME && ME.loggedIn && ME.access && ME.panels && ME.panels.stint;
+    if (!drin || !aktiv.length) { el.hidden = true; el.innerHTML = ""; return; }
+    const r = [...aktiv].sort((a, b) => (b.team ? 1 : 0) - (a.team ? 1 : 0) || b.zuletzt - a.zuletzt)[0];
+    el.href = "#spotting/" + encodeURIComponent(r.sub);
+    el.innerHTML = `<i></i><b>${aktiv.length} live</b><span class="tb3-live-w">${esc([r.von, r.strecke].filter(Boolean).join(" · "))}</span><em>Ansehen →</em>`;
+    el.title = "Live ansehen (Spotting)";
+    el.hidden = false;
   }
   function ladeEvNav(force) {
     if (!ME || !ME.panels || !ME.panels.stint) return;
@@ -510,25 +525,23 @@
     EVNAV_AT = Date.now();
     api("/stint/list").then(d => {
       EVNAV = d.list || [];
-      const el = document.getElementById("td-evnav");
-      if (el) el.innerHTML = evNavHtml(location.hash.replace("#", ""));
+      navZahlen();
     }).catch(() => {});
   }
   window.F2FEvNav = { refresh: () => ladeEvNav(true) };
-  // wer gerade live ist (Spotting-Liste): für die Zahl in der Seitenleiste und „Live jetzt" auf der Startseite, alle 2 Min.
+  // wer gerade live ist (Spotting-Liste) – alle 2 Min.
   function ladeLive() {
     if (!ME || !ME.panels || !ME.panels.stint) return Promise.resolve([]);
     return api("/spotting/live").then(d => {
       EVLIVE = d.rennen || [];
-      const el = document.getElementById("td-evnav");
-      if (el) el.innerHTML = evNavHtml(location.hash.replace("#", ""));
+      navZahlen();
       return EVLIVE;
     }).catch(() => EVLIVE || []);
   }
   function liveTakt() {
     clearInterval(liveT);
     ladeLive();
-    liveT = setInterval(() => { if (document.visibilityState === "visible" && document.getElementById("td-evnav")) ladeLive().then(w => { if (document.getElementById("w-live")) zeichneLive(w); }); }, 120000);
+    liveT = setInterval(() => { if (document.visibilityState === "visible" && document.getElementById("td-main")) ladeLive().then(w => { if (document.getElementById("w-live")) zeichneLive(w); }); }, 120000);
   }
 
   // Admin-Kästen und in welchem Verwaltungs-Bereich sie stehen
@@ -573,6 +586,136 @@
   const MERKE_ALS = Object.assign(Object.create(null), { "inhalte/news": "news-schreiben", "inhalte/profile": "fahrerprofile", "inhalte/kalender": "kalender-admin", "auswertung/aktivitaet": "aktivitaet",
     "auswertung/nutzung": "nutzung", "auswertung/limits": "limits", "discord-posts/g61-posts": "posts" });
 
+  /* ================================================================
+     NEUER AUFBAU (18.12.2026): feste Bereiche im Menü (Name + wofür),
+     Reiter oben im Bereich, Leiste unten am Handy, Suche oben
+     ================================================================ */
+  // Bereiche je nach Rolle/Panels. tabs: [Adresse, Name] – der erste Reiter ist das Ziel im Menü.
+  function bereiche() {
+    const P = ME.panels || {}, gast = !!ME.gast, admin = !!ME.isAdmin;
+    const B = [];
+    if (!gast) B.push({ k: "start", ic: "home", t: "Start", d: "Überblick und To-dos", tabs: [["", "Start"]] });
+    const ren = [];
+    if (P.stint) ren.push(["stint", "Events"]);
+    if (!gast) ren.push(["abwesend", "Abwesenheiten"]);   // Gastfahrer: nur Events und Spotting
+    if (ren.length) B.push({ k: "rennen", ic: "flag", t: "Rennen", d: ren.map(x => x[1]).join(" · "), tabs: ren, zahl: "rennen" });
+    if (P.stint) B.push({ k: "live", ic: "eye", t: "Live", d: "Spotting · wer fährt", tabs: [["spotting", "Spotting"]], zahl: "live" });
+    if (gast) return B;
+    const tr = [];
+    if (P.garage61) tr.push(["garage61", "Garage 61"]);
+    Object.keys(PANELS).filter(p => P[p] && !["garage61", "links", "stint", "livery"].includes(p)).forEach(p => tr.push([p, PANELS[p].title]));
+    if (tr.length) B.push({ k: "training", ic: "gauge", t: "Training", d: tr.map(x => x[1]).join(" · "), tabs: tr });
+    const tm = SECTIONS.map(s => [s.id, s.label]);
+    if (P.links) tm.push(["links", "Links"]);
+    B.push({ k: "team", ic: "people", t: "Team", d: "News · Profil · Bilder", tabs: tm });
+    if (P.livery || admin) B.push({ k: "werkstatt", ic: "livery", t: "Werkstatt", d: "Livery-Editor", tabs: [["livery", "Livery-Editor"]] });
+    if (admin) {
+      B.push({ k: "verwaltung", ic: "admin", t: "Verwaltung", d: "Discord · Zugang · Inhalte", tabs: VERW.map(([k, , t]) => [k, t]), admin: true });
+      B.push({ k: "kreids", ic: "insta", t: "Kreids", d: "Stream · Instagram", tabs: [["streamkalender", "Streamkalender"], ["instagram", "Instagram"]], admin: true });
+    }
+    return B;
+  }
+  // zu welchem Bereich gehört eine Adresse
+  function gruppeVon(id) {
+    const a = id.split("/")[0];
+    if (!a) return "start";
+    if (a === "stint" || a === "abwesend") return "rennen";
+    if (a === "spotting") return "live";
+    if (a === "garage61" || (Object.hasOwn(PANELS, a) && !["links", "stint", "livery"].includes(a))) return "training";
+    if (SECTIONS.some(s => s.id === a) || a === "links") return "team";
+    if (a === "livery") return "werkstatt";
+    if (VERW.some(v => v[0] === a)) return "verwaltung";
+    if (a === "streamkalender" || a === "instagram") return "kreids";
+    if (a === "mehr") return "mehr";
+    return "start";
+  }
+  const tabAn = (id, h) => h === "" ? id === "" : id === h || id.startsWith(h + "/");
+  const bereichHref = (b) => "#" + b.tabs[0][0];
+  function navHtml(B, g) {
+    let h = "", adminTitel = false;
+    for (const b of B) {
+      if (b.admin && !adminTitel) { h += '<div class="nv3-h">Nur Admin</div>'; adminTitel = true; }
+      const on = b.k === g;
+      h += `<a class="nv3-a${on ? " on" : ""}" href="${bereichHref(b)}"${on ? ' aria-current="page"' : ""}>`
+        + `<span class="nv3-ic">${ICONS[b.ic] || ""}</span><span class="nv3-t"><b>${esc(b.t)}</b><small>${esc(b.d)}</small></span>`
+        + (b.zahl ? `<span class="nv3-z ${b.zahl}" data-zahl="${b.zahl}" hidden></span>` : "") + `</a>`;
+    }
+    return h;
+  }
+  // Handy: Leiste unten – Start, Rennen, Live, Training und „Mehr“ (dort stehen alle Bereiche)
+  function handyLeiste(B, g) {
+    const el = document.getElementById("mb3");
+    if (!el) return;
+    const haupt = ["start", "rennen", "live", "training"];
+    const rest = B.filter(b => !haupt.includes(b.k));
+    let h = B.filter(b => haupt.includes(b.k)).map(b => `<a class="${b.k === g ? "on" : ""}" href="${bereichHref(b)}">${ICONS[b.ic]}<span>${esc(b.t)}</span>${b.zahl ? `<em class="nv3-z ${b.zahl}" data-zahl="${b.zahl}" hidden></em>` : ""}</a>`).join("");
+    if (rest.length === 1) h += `<a class="${rest[0].k === g ? "on" : ""}" href="${bereichHref(rest[0])}">${ICONS[rest[0].ic]}<span>${esc(rest[0].t)}</span></a>`;
+    else if (rest.length) h += `<a class="${!haupt.includes(g) ? "on" : ""}" href="#mehr">${ICONS.mehr}<span>Mehr</span></a>`;
+    el.innerHTML = h;
+    el.hidden = !h;
+  }
+  // „Mehr“: alle Bereiche untereinander (vor allem fürs Handy)
+  function renderMehr() {
+    main().innerHTML = panelHead("mehr", "Alle Bereiche") + `<nav class="nv3 nv3-mehr" aria-label="Alle Bereiche">${navHtml(bereiche(), "mehr")}</nav>`;
+    navZahlen();
+  }
+
+  /* ---------------- Suche oben (Strg + K): Bereiche, Events, News ---------------- */
+  let SUCH_NEWS = null;
+  function sucheEinrichten() {
+    const box = document.getElementById("tb3-search");
+    if (!box || box.dataset.an) return;
+    box.dataset.an = "1";
+    box.hidden = false;
+    box.innerHTML = `<label class="tb3-s">${ICONS.search}<input type="search" id="tb3-q" placeholder="Suchen: Event, Bereich, News …" aria-label="Im Teambereich suchen" autocomplete="off" spellcheck="false"><kbd title="Tastenkürzel zum Suchen">Strg K</kbd></label><div class="tb3-res" id="tb3-res" role="listbox" aria-label="Suchergebnisse" hidden></div>`;
+    const q = document.getElementById("tb3-q"), res = document.getElementById("tb3-res");
+    let treffer = [], wahl = 0;
+    const eintraege = () => {
+      const E = [];
+      for (const b of bereiche()) {
+        E.push({ t: b.t, d: b.d, h: bereichHref(b), ic: b.ic });
+        if (b.tabs.length > 1) for (const [h, t] of b.tabs) E.push({ t, d: "Bereich " + b.t, h: "#" + h, ic: b.ic });
+      }
+      for (const p of EVNAV || []) E.push({ t: p.name, d: "Event · " + new Date(p.start).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) + (p.track ? " · " + p.track : ""), h: "#stint/" + p.id, ic: "calendar" });
+      for (const n of SUCH_NEWS || []) E.push({ t: n.title, d: "News · " + fmtDay(n.created), h: "#news", ic: "news" });
+      return E;
+    };
+    const schliessen = () => { res.hidden = true; q.value = ""; treffer = []; };
+    const zeige = () => {
+      const s = q.value.trim().toLowerCase();
+      if (!s) { res.hidden = true; return; }
+      const w = s.split(/\s+/), gesehen = new Set();
+      treffer = eintraege().filter(e => { const x = (e.t + " " + e.d).toLowerCase(); return w.every(v => x.includes(v)); })
+        .filter(e => { const k = e.h + "|" + e.t; if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 8);
+      wahl = 0;
+      res.innerHTML = treffer.length
+        ? treffer.map((e, i) => `<a href="${esc(e.h)}" class="${i === wahl ? "on" : ""}" role="option">${ICONS[e.ic] || ""}<span><b>${esc(e.t)}</b><small>${esc(e.d)}</small></span></a>`).join("")
+        : '<div class="tb3-leer">Nichts gefunden</div>';
+      res.hidden = false;
+    };
+    q.addEventListener("input", zeige);
+    q.addEventListener("focus", () => {
+      if (!SUCH_NEWS && !ME.gast) api("/news").then(d => { SUCH_NEWS = d.news || []; if (q.value) zeige(); }).catch(() => { SUCH_NEWS = []; });
+      if (q.value) zeige();
+    });
+    q.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!treffer.length) return;
+        wahl = (wahl + (e.key === "ArrowDown" ? 1 : treffer.length - 1)) % treffer.length;
+        res.querySelectorAll("a").forEach((a, i) => a.classList.toggle("on", i === wahl));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (treffer[wahl]) { location.hash = treffer[wahl].h; schliessen(); q.blur(); }
+      } else if (e.key === "Escape") { schliessen(); q.blur(); }
+    });
+    res.addEventListener("click", (e) => { if (e.target.closest("a")) { schliessen(); q.blur(); } });
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) res.hidden = true; });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); q.focus(); q.select(); }
+    });
+  }
+
   function renderShell() {
     let id = location.hash.replace("#", "");
     const neu = id.startsWith("admin/") ? (DISCORD_TEILE.includes(id.slice(6)) ? "discord-posts/" : "team-zugang/") + id.slice(6) : ALT_ADR[id];
@@ -580,26 +723,27 @@
     const gast = !!ME.gast;   // 🎟 Gastfahrer (Verwaltung → Team & Zugang → Zugang → Gast-Rollen)
     if (gast && !(id === "stint" || id.startsWith("stint/") || id === "spotting" || id.startsWith("spotting/"))) { id = "stint"; history.replaceState(null, "", "#stint"); }
     MAIN_IN = null;
-    const tools = Object.keys(PANELS).filter(p => ME.panels[p] && p !== "garage61" && p !== "links" && p !== "stint" && p !== "livery");
     const livery = !!(ME.panels.livery || ME.isAdmin);   // NEU (16.12.2026): Livery-Editor – Zugang über Panels, Admins immer
-    const link = (hid, icon, label) => `<a class="td-link${id === hid || (hid && id.startsWith(hid + "/")) ? " on" : ""}" href="#${hid}">${ICONS[icon]}<span>${esc(label)}</span></a>`;
-    const training = (ME.panels.garage61 ? link("garage61", "garage61", "Garage 61") : "") + tools.map(p => link(p, p, PANELS[p].title)).join("");
+    const B = bereiche();
+    const g = gruppeVon(id);
+    const grp = B.find(b => b.k === g);
 
     view.innerHTML = `
-      <div class="td">
-        <aside class="td-side">
-          <nav class="td-nav" aria-label="Team-Menü">
-            ${gast ? "" : link("", "home", "Start")}
-            <div class="td-nav-h">Rennen</div>
-            ${ME.panels.stint ? `<div class="td-evnav" id="td-evnav">${evNavHtml(id)}</div>` : link("abwesend", "clock", "Abwesenheiten")}
-            ${training && !gast ? `<div class="td-nav-h">Training</div>${training}` : ""}
-            ${gast ? "" : `<div class="td-nav-h">Team</div>${SECTIONS.map(s => link(s.id, s.icon, s.label)).join("")}${ME.panels.links ? link("links", "link", "Links") : ""}${livery ? link("livery", "livery", "Livery-Editor") : ""}`}
-            ${ME.isAdmin ? `<div class="td-nav-h">Verwaltung</div>${VERW.map(([k, ic, t]) => link(k, ic, t)).join("")}<div class="td-nav-h">Kreids</div>${link("streamkalender", "calendar", "Streamkalender")}${link("instagram", "insta", "Instagram")}` : ""}
-          </nav>
+      <div class="td td3">
+        <aside class="td-side nv3-side">
+          <nav class="nv3" aria-label="Team-Menü">${navHtml(B, g)}</nav>
         </aside>
         <div class="td-main" id="td-main"></div>
       </div>`;
-
+    // Reiter oben, wenn der Bereich mehrere Seiten hat (Verwaltung hat eigene Reiter)
+    if (grp && grp.tabs.length > 1 && g !== "verwaltung") {
+      const m = document.getElementById("td-main");
+      m.innerHTML = `<nav class="gt3" aria-label="${esc(grp.t)}">${grp.tabs.map(([h, t]) => `<a href="#${h}" class="${tabAn(id, h) ? "on" : ""}"${tabAn(id, h) ? ' aria-current="page"' : ""}>${esc(t)}</a>`).join("")}</nav><div id="gt3-in"></div>`;
+      MAIN_IN = document.getElementById("gt3-in");
+    }
+    handyLeiste(B, g);
+    sucheEinrichten();
+    navZahlen();
     ladeEvNav(false);
     if (!liveT) liveTakt();
     if (!id.startsWith("garage61")) merke(MERKE_ALS[id] || (id.startsWith("stint/") ? "stint" : id.startsWith("spotting/") ? "spotting" : id.split("/")[0] || "dashboard"));
@@ -613,6 +757,7 @@
       if (id === "streamkalender") return renderEinbett("cal", "calendar", "Streamkalender");
       if (id === "instagram") return renderEinbett("insta", "insta", "Instagram");
     }
+    if (id === "mehr") return renderMehr();
     if (id === "news") return renderNews();
     if (id === "fahrer") return renderProfile();
     if (id === "rennbilder") return renderRennbilder();
@@ -628,7 +773,7 @@
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
       return window.F2FSpotting.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(9));
     if (Object.hasOwn(PANELS, id) && ME.panels[id]) return renderSoon(PANELS[id].title, id, PANELS[id].desc);
-    renderHome(tools);
+    renderHome();
   }
 
   // NEU 13.12.2026: Streamkalender und Instagram (früher F2F-Dashboard, admin.f2f-motorsport.com) direkt hier.
@@ -655,156 +800,256 @@
       </div>`;
   }
 
-  function renderHome(tools) {
+  /* ================================================================
+     STARTSEITE (NEU 18.12.2026)
+     Nächstes Rennen (Startampel-Countdown, dein Einsatz) · Das musst du tun ·
+     Vorbereitung · Live jetzt · Trainingswoche · Team News · Danach
+     ================================================================ */
+  const HERO_BILD = (t) => /spa/i.test(t || "") ? "f2f-eau-rouge.webp" : /nürburg|nurburg|nordschleife/i.test(t || "") ? "f2f-grid.webp" : "f2f-cars.webp";
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const uhr = (ms) => { const x = new Date(ms); return pad2(x.getHours()) + ":" + pad2(x.getMinutes()); };
+  const laengeTxt = (p) => p.mode === "runden" ? p.runden + " Runden" : p.dauerMin % 60 ? Math.floor(p.dauerMin / 60) + " h " + (p.dauerMin % 60) + " min" : p.dauerMin / 60 + (p.dauerMin === 60 ? " Stunde" : " Stunden");
+  const kopf3 = (icon, titel, extra = "") => `<div class="st3-h">${ICONS[icon]}<h4>${titel}</h4>${extra}</div>`;
+  let TODO = {}, cdT = null;
+
+  function renderHome() {
+    const P = ME.panels || {};
+    TODO = { av: P.stint ? null : [], prof: null, ziel: P.garage61 ? null : "" };
     main().innerHTML = `
-      <section class="td-welcome" style="--img:url('${IMG}f2f-cars.webp')">
-        <div class="td-welcome-in">
-          <div class="tp-label">${ICONS.home} Start</div>
-          <h3>Willkommen zurück, <span class="r">${esc(ME.user.name)}</span></h3>
-          <div class="td-welcome-b">
-            <span class="tm-badge">${ME.isAdmin ? "Admin" : "Teammitglied"}</span>
-            ${(ME.roles || []).map(chip).join("")}
-          </div>
-        </div>
+      ${P.stint ? `<section class="st3-hero" id="st3-hero" aria-label="Nächstes Rennen"><div class="st3-hero-in"><div class="tm-loading"><span></span><span></span><span></span></div></div></section>`
+        : `<section class="td-welcome" style="--img:url('${IMG}f2f-cars.webp')"><div class="td-welcome-in"><div class="tp-label">${ICONS.home} Start</div><h3>Willkommen zurück, <span class="r">${esc(ME.user.name)}</span></h3></div></section>`}
+      <section class="st3-todo" aria-label="Das musst du tun">
+        <div class="st3-todo-k"><h4>Das musst du tun</h4><span>Erledigtes verschwindet von selbst.</span></div>
+        <div class="st3-todo-l" id="st3-todo"><div class="st3-leer">Wird geprüft …</div></div>
       </section>
-
-      ${ME.panels.stint ? `<div class="hm-reihe">
-        <div class="tp-widget" id="w-next"><div class="tp-widget-h">${ICONS.flag}<b>Als Nächstes</b></div><div class="tp-widget-f">Lädt …</div></div>
-        <div class="tp-widget" id="w-live"><div class="tp-widget-h">${ICONS.eye}<b>Live jetzt</b></div><div class="tp-widget-f">Lädt …</div></div>
-      </div>` : ""}
-
-      <div class="td-widgets">
-        ${ME.panels.garage61 ? `<div class="tp-widget wk-home hm-woche" id="w-woche">
-          <div class="tp-widget-h">${ICONS.activity}<b>Trainingswoche</b></div>
-          <div class="tp-widget-f">Lädt …</div>
-        </div>` : ""}
-        <div class="tp-widget" id="w-news">
-          <div class="tp-widget-h">${ICONS.news}<b>Neueste News</b></div>
-          <div class="tp-widget-f">Lädt …</div>
-        </div>
+      <div class="st3-reihe">
+        ${P.garage61 ? `<section class="st3-card" id="st3-prep">${kopf3("flag", "Vorbereitung")}<div class="st3-b"><div class="st3-leer">Lädt …</div></div></section>` : ""}
+        ${P.stint ? `<section class="st3-card" id="w-live">${kopf3("eye", "Live jetzt", '<a class="st3-more" href="#spotting">Spotting →</a>')}<div class="st3-b"><div class="st3-leer">Lädt …</div></div></section>` : ""}
+        ${P.garage61 ? `<section class="st3-card" id="w-woche">${kopf3("activity", "Trainingswoche", '<a class="st3-more" href="#garage61/training">Übersicht →</a>')}<div class="st3-b"><div class="st3-leer">Lädt …</div></div></section>` : ""}
       </div>
-      ${ME.panels.garage61 ? `<div class="tp-widget td-trips" id="w-trips">
-        <div class="tp-widget-h">${ICONS.car}<b>Letzte Fahrten im Team</b></div>
-        <div class="tp-widget-f">Lädt …</div>
-      </div>` : ""}
-      <div class="td-widgets">
-        <div class="tp-widget" id="w-prof">
-          <div class="tp-widget-h">${ICONS.helmet}<b>Mein Fahrerprofil</b></div>
-          <div class="tp-widget-f">Lädt …</div>
-        </div>
+      <div class="st3-reihe">
+        <section class="st3-card st3-breit" id="w-news">${kopf3("news", "Team News", '<a class="st3-more" href="#news">Alle News →</a>')}<div class="st3-b0"><div class="st3-leer">Lädt …</div></div></section>
+        ${P.stint ? `<section class="st3-card" id="st3-danach">${kopf3("calendar", "Danach", '<a class="st3-more" href="#stint">Alle Events →</a>')}<div class="st3-b0"><div class="st3-leer">Lädt …</div></div></section>` : ""}
       </div>
       <p class="nu-hint">Hinweis: Um das Dashboard zu verbessern, wird erfasst, welche Bereiche genutzt werden und was hier eingetragen wird. Gespeichert wird das 30 Tage.</p>`;
 
-    if (ME.panels.garage61) api("/g61/woche").then(d => {
-      const el = document.getElementById("w-woche");
-      if (!el) return;
-      if (!d.ready) { el.remove(); return; }
-      el.innerHTML = `<div class="tp-widget-h">${ICONS.activity}<b>Trainingswoche · KW ${d.kwVorher}</b><a class="td-more" href="#garage61/training">Wochenübersicht →</a></div>`
-        + wocheKacheln(d, true) + wocheZiel(d);
-    }).catch(() => { const el = document.getElementById("w-woche"); if (el) el.remove(); });
-
-    if (ME.panels.garage61) api("/g61/fleiss?tage=7").then(d => {
-      const el = document.getElementById("w-trips");
-      if (!el) return;
-      const head = `<div class="tp-widget-h">${ICONS.car}<b>Letzte Fahrten im Team</b><a class="td-more" href="#garage61">Alle ansehen →</a></div>`;
-      if (!d.ready) { el.innerHTML = head + '<div class="tp-widget-f">Garage 61 ist noch nicht eingerichtet</div>'; return; }
-      el.innerHTML = head + (d.trips && d.trips.length ? tripTable(d.trips.slice(0, 8)) : '<div class="tp-widget-f">In den letzten 7 Tagen keine Fahrten</div>');
-    }).catch(() => {});
-
-    api("/news").then(d => {
-      const el = document.getElementById("w-news");
-      if (!el) return;
-      const top = d.news.slice(0, 3);
-      el.innerHTML = `<div class="tp-widget-h">${ICONS.news}<b>Neueste News</b></div>` + (top.length
-        ? top.map(n => `<a class="tp-row td-newsrow" href="#news"><span class="tp-date">${fmtDay(n.created)}</span><div class="tp-row-m"><b>${esc(n.title)}</b><small>${esc(n.text.slice(0, 80))}${n.text.length > 80 ? " …" : ""}</small></div></a>`).join("")
-        : `<div class="tp-widget-f">Noch keine Mitteilungen</div>`);
-    }).catch(() => {});
-
-    api("/profile/me").then(d => {
-      const el = document.getElementById("w-prof");
-      if (!el) return;
-      const st = !d.draft ? ["Noch nicht ausgefüllt", "grey"] : d.pending ? ["Wartet auf Freigabe", "wait"] : ["Öffentlich sichtbar", "live"];
-      el.innerHTML = `<div class="tp-widget-h">${ICONS.helmet}<b>Mein Fahrerprofil</b></div>
-        <div class="td-prof-w"><span class="tm-badge ${st[1]}">${st[0]}</span>
-        <p class="tm-muted">Dein Profil erscheint nach Freigabe auf der Teamseite unter „Das Raceteam".</p>
-        <a class="tm-btn sm" href="#fahrer"><span>${d.draft ? "Profil bearbeiten" : "Profil anlegen"}</span></a></div>`;
-    }).catch(() => {});
-
-    if (ME.panels.stint) {
-      zeichneNaechstes();
+    if (P.stint) {
+      st3Rennen();
       if (EVLIVE) zeichneLive(EVLIVE);
       ladeLive().then(zeichneLive);
     }
+    api("/profile/me").then(d => { TODO.prof = d.draft ? "" : "neu"; zeichneTodo(); }).catch(() => { TODO.prof = ""; zeichneTodo(); });
+    if (P.garage61) {
+      api("/g61/woche").then(d => { zeichneWoche(d); TODO.ziel = d.ready && d.ziel && d.jetzt.laps < d.ziel ? d : ""; zeichneTodo(); })
+        .catch(() => { const el = document.getElementById("w-woche"); if (el) el.remove(); TODO.ziel = ""; zeichneTodo(); });
+      api("/g61/rennen").then(zeichnePrep).catch(() => { const el = document.getElementById("st3-prep"); if (el) el.remove(); });
+    }
+    api("/news").then(zeichneNews).catch(() => { const el = document.getElementById("w-news"); if (el) el.querySelector(".st3-b0").innerHTML = '<div class="st3-leer">News konnten nicht geladen werden.</div>'; });
   }
 
-  // Startseite „Als Nächstes": nächstes Event (bevorzugt mit eigenem Auto) mit Countdown, Auto, eigenem Stint und Verfügbarkeit
-  async function zeichneNaechstes() {
-    const el = document.getElementById("w-next");
-    if (!el) return;
-    const kopf = `<div class="tp-widget-h">${ICONS.flag}<b>Als Nächstes</b><a class="td-more" href="#stint">Alle Events →</a></div>`;
+  // Events laden → Kasten „Nächstes Rennen“, „Danach“ und fehlende Verfügbarkeiten
+  async function st3Rennen() {
     let list = EVNAV;
-    try { if (!list) { list = (await api("/stint/list")).list || []; EVNAV = list; EVNAV_AT = Date.now(); } }
-    catch (e) { el.innerHTML = kopf + `<div class="tp-widget-f">${esc(e.message)}</div>`; return; }
-    const meinId = ME.user.id, now = Date.now();
-    const ende = (p) => Math.max(p.start, ...p.cars.map(c => c.start || p.start)) + (p.mode === "zeit" ? p.dauerMin * 60000 : 6 * 3600000);
-    const kommend = list.filter(p => ende(p) > now).sort((a, b) => a.start - b.start);
-    const meinAuto = (p) => p.cars.find(c => c.drivers.includes(meinId));
-    const p = kommend.find(meinAuto) || kommend[0];
-    if (!p) { el.innerHTML = kopf + '<div class="tp-widget-f">Kein Event geplant</div>'; return; }
-    const auto = meinAuto(p);
-    const pad = (n) => String(n).padStart(2, "0");
-    const uhrzeit = (ms) => { const x = new Date(ms); return pad(x.getHours()) + ":" + pad(x.getMinutes()); };
-    const tag = new Date(p.start).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" });
-    const laenge = p.mode === "runden" ? p.runden + " Runden" : p.dauerMin % 60 ? Math.floor(p.dauerMin / 60) + " h " + (p.dauerMin % 60) + " min" : p.dauerMin / 60 + " Stunden";
-    const fehlen = kommend.filter(x => x !== p && meinAuto(x) && x.av && x.av[meinId] === false);
+    try { if (!list) { list = (await api("/stint/list")).list || []; EVNAV = list; EVNAV_AT = Date.now(); navZahlen(); } }
+    catch (e) {
+      const h = document.getElementById("st3-hero");
+      if (h) h.innerHTML = `<div class="st3-hero-in"><p class="st3-meta">${esc(e.message)}</p></div>`;
+      TODO.av = []; zeichneTodo(); return;
+    }
+    const now = Date.now();
+    const kommend = list.filter(p => evEnde(p) > now).sort((a, b) => a.start - b.start);
+    const p = kommend.find(meinAutoIn) || kommend[0];
+    TODO.av = fehlendeAngaben();
+    zeichneTodo();
+    zeichneHero(p);
+    zeichneDanach(kommend.filter(x => x !== p).slice(0, 3));
+  }
+
+  function zeichneHero(p) {
+    const el = document.getElementById("st3-hero");
+    if (!el) return;
+    clearInterval(cdT);
+    if (!p) {
+      el.style.setProperty("--bild", `url('${IMG}f2f-cars.webp')`);
+      el.innerHTML = `<div class="st3-hero-in"><div class="st3-hero-l">
+        <div class="st3-kick"><span class="st3-tag">Nächstes Rennen</span></div>
+        <h3>Kein Event geplant</h3>
+        <p class="st3-meta">Sobald ein Event angelegt ist, steht es hier – mit Countdown und deinem Stint.</p>
+        <div class="st3-btns">${ME.isAdmin ? `<a class="st3-btn rot" href="#stint/neu"><b>Neues Event</b><small>Im Stintplaner anlegen</small></a>` : ""}<a class="st3-btn" href="#stint"><b>Alle Events</b><small>Kommende und vergangene</small></a></div>
+      </div></div>`;
+      return;
+    }
+    const auto = meinAutoIn(p);
+    const start = auto && auto.start || p.start;
+    const now = Date.now(), live = now >= start && now < evEnde(p);
+    const tag = new Date(start).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
+    const fehlt = auto && p.av && p.av[ME.user.id] === false;
     const autoHref = auto ? "#stint/" + p.id + "/" + auto.key : "";
-    el.innerHTML = kopf + `<div class="hm-in hm-ev">
-      <div class="hm-ev-k">${ICONS.calendar}<span>${esc(tag)} · ${uhrzeit(auto && auto.start || p.start)} Uhr</span>${now >= p.start ? '<span class="tpe-live">● Läuft gerade</span>' : ""}</div>
-      <h4><a href="#stint/${esc(p.id)}">${esc(p.name)}</a></h4><div class="hm-m">${esc([laenge, p.track].filter(Boolean).join(" · "))}</div>
-      <div class="hm-cd" id="hm-cd"></div>
-      <div class="hm-fakt">
-        ${auto ? `<span>Dein Auto</span><b>${esc([auto.name, auto.carName].filter(Boolean).join(" · "))}</b>
-          <span>Dein Stint</span><b id="hm-stint">wird geladen …</b>
-          <span>Verfügbarkeit</span>${p.av && p.av[meinId] === false ? `<b class="hm-warn-t">fehlt noch · <a href="${autoHref}">eintragen</a></b>` : '<b class="hm-ok">✓ eingetragen</b>'}`
-        : '<span>Dein Auto</span><b class="tm-muted">Du bist für dieses Event noch nicht eingeteilt.</b>'}
+    const autoTxt = auto ? [auto.name, auto.carName].filter(Boolean).join(" · ") : "";
+    el.style.setProperty("--bild", `url('${IMG}${HERO_BILD((p.track || "") + " " + p.name)}')`);
+    el.innerHTML = `<div class="st3-hero-in">
+      <div class="st3-hero-l">
+        <div class="st3-kick"><span class="st3-tag${live ? " live" : ""}">${live ? "● Läuft gerade" : "Nächstes Rennen"}</span><span>${esc(tag)} · ${uhr(start)} Uhr</span></div>
+        <h3><a href="#stint/${esc(p.id)}">${esc(p.name)}</a></h3>
+        <p class="st3-meta">${esc([p.track, laengeTxt(p), autoTxt].filter(Boolean).join(" · "))}</p>
+        ${live ? "" : '<div class="st3-cd" id="st3-cd" role="timer"></div>'}
+        <div class="st3-btns">
+          ${live ? `<a class="st3-btn rot" href="#spotting"><b>Spotting öffnen</b><small>Feld, Flaggen, Sprit live</small></a>` : ""}
+          ${auto ? `<a class="st3-btn${live ? "" : " rot"}" href="${autoHref}/plan"><b>Mein Stintplan</b><small>Wann du fährst</small></a>
+            <a class="st3-btn" href="${autoHref}"><b>Mein Fahrzeug</b><small>Fahrer und Verfügbarkeit</small></a>` : ""}
+          <a class="st3-btn" href="#stint/${esc(p.id)}"><b>Event-Infos</b><small>Zeitplan, Notizen, Regeln</small></a>
+        </div>
       </div>
-      ${auto ? `<div class="hm-knoepfe"><a class="tm-btn sm red" href="${autoHref}/plan"><span>Mein Stintplan</span></a><a class="tm-btn sm" href="${autoHref}"><span>Mein Fahrzeug</span></a></div>` : `<div class="hm-knoepfe"><a class="tm-btn sm" href="#stint/${esc(p.id)}"><span>Event ansehen</span></a></div>`}
-      ${fehlen.map(x => `<div class="hm-hinweis">⚠ <span><b>${esc(x.name)} (${new Date(x.start).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}):</b> deine Verfügbarkeit fehlt noch.</span><a class="td-more" href="#stint/${esc(x.id)}/${esc(meinAuto(x).key)}">Eintragen →</a></div>`).join("")}
+      <div class="st3-einsatz">
+        <div class="st3-einsatz-h">Dein Einsatz</div>
+        ${auto ? `<dl>
+          <dt>Auto</dt><dd>${esc(autoTxt || "–")}</dd>
+          <dt>Dein Stint</dt><dd id="st3-stint">wird geladen …</dd>
+          <dt>Mit dir</dt><dd id="st3-mit">wird geladen …</dd>
+          <dt>Verfügbarkeit</dt><dd>${fehlt ? `<a class="st3-warn" href="${autoHref}">fehlt noch – eintragen</a>` : '<span class="st3-gut">✓ eingetragen</span>'}</dd>
+        </dl>` : `<p>Du bist für dieses Event noch nicht eingeteilt.</p><a class="st3-more" href="#stint/${esc(p.id)}">Zum Event und eintragen →</a>`}
+      </div>
     </div>`;
-    // Countdown bis zum Start
-    const cd = document.getElementById("hm-cd");
-    const tick = () => {
-      if (!document.body.contains(cd)) return clearInterval(ti);
-      const rest = (auto && auto.start || p.start) - Date.now();
-      if (rest <= 0) { cd.innerHTML = ""; return clearInterval(ti); }
-      const t = Math.floor(rest / 864e5), h = Math.floor(rest / 36e5) % 24, m = Math.floor(rest / 6e4) % 60, s = Math.floor(rest / 1e3) % 60;
-      cd.innerHTML = [[t, "Tage"], [h, "Std"], [m, "Min"], [s, "Sek"]].map(([v, l]) => `<div><b>${pad(v)}</b><small>${l}</small></div>`).join("");
-    };
-    const ti = setInterval(tick, 1000); tick();
-    // eigener Stint aus dem Stintplan (Zeitplan pro Auto: i = Stint, u = Fahrer, v = Beginn)
+    if (!live) st3Countdown(start);
+    // eigener Stint und Mitfahrer aus dem Stintplan (Zeitplan pro Auto: i = Stint, u = Fahrer, v = Beginn)
     if (auto) api("/stint/plan?id=" + encodeURIComponent(p.id)).then(r => {
-      const z = document.getElementById("hm-stint");
-      if (!z) return;
+      const z = document.getElementById("st3-stint"), m = document.getElementById("st3-mit");
+      if (!z || !m) return;
       const car = ((r.plan || {}).cars || []).find(c => c.key === auto.key);
       const plan = car && Array.isArray(car.schedule) ? [...car.schedule].sort((a, b) => a.v - b.v) : [];
-      const meine = plan.map((x, n) => ({ ...x, bis: (plan[n + 1] || {}).v || ende(p) })).filter(x => x.u === meinId && x.bis > Date.now());
-      z.innerHTML = meine.length ? meine.slice(0, 2).map(x => `Stint ${x.i + 1} · ${uhrzeit(x.v)} bis ${uhrzeit(x.bis)} Uhr`).join("<br>") + (meine.length > 2 ? ` <small class="tm-muted">+ ${meine.length - 2} weitere</small>` : "")
-        : '<span class="tm-muted">noch kein Stint für dich eingeplant</span>';
-    }).catch(() => { const z = document.getElementById("hm-stint"); if (z) z.innerHTML = '<span class="tm-muted">–</span>'; });
+      const meine = plan.map((x, n) => ({ ...x, bis: (plan[n + 1] || {}).v || evEnde(p) })).filter(x => x.u === ME.user.id && x.bis > Date.now());
+      z.innerHTML = meine.length ? meine.slice(0, 2).map(x => `Stint ${x.i + 1} · ${uhr(x.v)}–${uhr(x.bis)} Uhr`).join("<br>") + (meine.length > 2 ? ` <small class="tm-muted">+ ${meine.length - 2} weitere</small>` : "")
+        : '<span class="tm-muted">noch kein Stint eingeplant</span>';
+      const mit = car ? (car.drivers || []).filter(d => d && d.uid !== ME.user.id).map(d => d.name).filter(Boolean) : [];
+      m.innerHTML = mit.length ? esc(mit.join(", ")) : '<span class="tm-muted">noch niemand</span>';
+    }).catch(() => { ["st3-stint", "st3-mit"].forEach(i => { const x = document.getElementById(i); if (x) x.innerHTML = '<span class="tm-muted">–</span>'; }); });
   }
 
-  // Startseite „Live jetzt": wer gerade mit F2F Overlay/Toolbox fährt (aus der Spotting-Liste)
+  // Countdown als Startampel: je Feld zwei rote Lichter, das zweite Licht bei den Sekunden blinkt
+  function st3Countdown(ziel) {
+    clearInterval(cdT);
+    const cd = document.getElementById("st3-cd");
+    if (!cd) return;
+    const ruhig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tick = () => {
+      if (!document.body.contains(cd)) return clearInterval(cdT);
+      const rest = ziel - Date.now();
+      if (rest <= 0) { clearInterval(cdT); cd.innerHTML = '<span class="st3-tag live">● Läuft gerade</span>'; return; }
+      const t = Math.floor(rest / 864e5), h = Math.floor(rest / 36e5) % 24, m = Math.floor(rest / 6e4) % 60, s = Math.floor(rest / 1e3) % 60;
+      cd.innerHTML = [[t, "Tage"], [h, "Std"], [m, "Min"], [s, "Sek"]].map(([v, l], i) =>
+        `<div><span class="st3-lamp" aria-hidden="true"><i></i><i${i === 3 && !ruhig && s % 2 ? ' class="aus"' : ""}></i></span><b>${pad2(v)}</b><small>${l}</small></div>`).join("");
+      cd.setAttribute("aria-label", `Start in ${t} Tagen, ${h} Stunden und ${m} Minuten`);
+    };
+    tick();
+    cdT = setInterval(tick, 1000);
+  }
+
+  // „Das musst du tun“: fehlende Verfügbarkeit, fehlendes Fahrerprofil, Wochenziel
+  function zeichneTodo() {
+    const el = document.getElementById("st3-todo");
+    if (!el) return;
+    const T = TODO, items = [];
+    for (const p of T.av || []) {
+      const a = meinAutoIn(p);
+      items.push({ warn: true, ic: "warn", t: p.name + " · " + new Date(p.start).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }), d: "Deine Verfügbarkeit fehlt noch", h: "#stint/" + p.id + "/" + a.key, b: "Eintragen" });
+    }
+    if (T.prof === "neu") items.push({ ic: "helmet", t: "Dein Fahrerprofil fehlt", d: "Erscheint nach Freigabe auf der Teamseite", h: "#fahrer", b: "Profil anlegen" });
+    if (T.ziel) {
+      const rest = 7 - T.ziel.tage;
+      items.push({ ic: "gauge", t: "Wochenziel Team", d: `Noch ${zahlDE(T.ziel.ziel - T.ziel.jetzt.laps)} Runden · ${rest > 0 ? "noch " + rest + (rest === 1 ? " Tag" : " Tage") : "letzter Tag"}`, h: "#garage61/training", b: "Zum Training" });
+    }
+    const fertig = T.av !== null && T.prof !== null && T.ziel !== null;
+    if (!items.length) {
+      el.innerHTML = fertig ? '<div class="st3-ok"><b>✓ Du bist startklar.</b> Gerade ist nichts offen.</div>' : '<div class="st3-leer">Wird geprüft …</div>';
+      return;
+    }
+    el.innerHTML = items.map(x => `<div class="st3-todo-i${x.warn ? " warn" : ""}"><span class="st3-todo-ic">${ICONS[x.ic]}</span><span class="st3-todo-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span><a class="st3-todo-b" href="${esc(x.h)}">${esc(x.b)}</a></div>`).join("");
+  }
+
+  // „Danach“: die nächsten Events nach dem großen Kasten
+  function zeichneDanach(list) {
+    const el = document.getElementById("st3-danach");
+    if (!el) return;
+    const ich = ME.user.id;
+    el.querySelector(".st3-b0").innerHTML = list.length ? list.map(p => {
+      const d = new Date(p.start), a = meinAutoIn(p), fehlt = a && p.av && p.av[ich] === false;
+      const info = [d.toLocaleDateString("de-DE", { weekday: "short" }) + " · " + uhr(p.start) + " Uhr", p.track || ""].filter(Boolean).join(" · ");
+      return `<a class="st3-ev" href="#stint/${esc(p.id)}"><span class="st3-dat"><b>${pad2(d.getDate())}</b><small>${esc(d.toLocaleDateString("de-DE", { month: "short" }).replace(".", "").toUpperCase())}</small></span>`
+        + `<span class="st3-ev-t"><b>${esc(p.name)}</b><small>${esc(info)}${fehlt ? ' · <span class="st3-warn">Verfügbarkeit fehlt</span>' : ""}</small></span></a>`;
+    }).join("") : '<div class="st3-leer">Danach ist noch nichts geplant.</div>';
+  }
+
+  // „Live jetzt“: wer gerade mit F2F Overlay/Toolbox fährt (aus der Spotting-Liste)
   const LIVE_TYP = { "Race": "Rennen", "Lone Qualify": "Quali", "Open Qualify": "Quali", "Qualify": "Quali", "Practice": "Training", "Lone Practice": "Training", "Warmup": "Warm-up", "Offline Testing": "Testfahrt" };
   function zeichneLive(liste) {
     const el = document.getElementById("w-live");
     if (!el) return;
-    const kopf = `<div class="tp-widget-h">${ICONS.eye}<b>Live jetzt</b><a class="td-more" href="#spotting">Spotting →</a></div>`;
-    const r = [...(liste || [])].sort((a, b) => (b.aktiv - a.aktiv) || b.zuletzt - a.zuletzt).slice(0, 5);
-    el.innerHTML = kopf + (r.length ? `<div class="hm-in hm-live">${r.map(x => `<a class="${x.aktiv ? (x.team ? "unser" : "") : "aus"}" href="#spotting/${esc(x.sub)}"><i></i>
-      <b>${esc(x.von || "?")} · ${esc(x.strecke || "Rennen " + x.sub)}</b>
+    const r = [...(liste || [])].sort((a, b) => (b.aktiv - a.aktiv) || b.zuletzt - a.zuletzt).slice(0, 4);
+    el.querySelector(".st3-b").innerHTML = (r.length ? r.map(x => `<a class="st3-live${x.aktiv ? "" : " aus"}" href="#spotting/${esc(x.sub)}"><i></i>
+      <span><b>${esc(x.von || "?")} · ${esc(x.strecke || "Rennen " + x.sub)}</b>
       <small>${x.aktiv ? esc([LIVE_TYP[x.typ] || x.typ, (x.teams || []).join(", "), x.autos ? x.autos + " Autos" : ""].filter(Boolean).join(" · "))
-        : "Beendet vor " + Math.max(1, Math.round((Date.now() - x.zuletzt) / 6e4)) + " Min. · verschwindet nach 15 Min."}</small><em>Ansehen →</em></a>`).join("")}</div>`
-      : '<div class="tp-widget-f">Gerade fährt niemand. Wer mit F2F Overlay oder der Toolbox fährt, erscheint hier.</div>');
+        : "Beendet vor " + Math.max(1, Math.round((Date.now() - x.zuletzt) / 6e4)) + " Min."}</small></span>${x.aktiv ? "<em>Ansehen →</em>" : ""}</a>`).join("")
+      : '<div class="st3-leer">Gerade fährt niemand.</div>')
+      + '<p class="st3-fuss">Wer mit F2F Overlay oder der Toolbox fährt, erscheint hier von selbst.</p>';
+  }
+
+  // „Trainingswoche“: diese Woche als Tankanzeige (Wochenziel) + drei Zahlen
+  function zeichneWoche(d) {
+    const el = document.getElementById("w-woche");
+    if (!el) return;
+    if (!d.ready) { el.remove(); return; }
+    el.querySelector("h4").textContent = "Trainingswoche · KW " + d.kw;
+    const j = d.jetzt || {}, sauber = j.laps ? Math.round(j.clean / j.laps * 100) + " %" : "–";
+    let oben;
+    if (d.ziel) {
+      const p = Math.min(100, Math.round((j.laps || 0) / d.ziel * 100)), rest = 7 - d.tage;
+      oben = `<div class="st3-tank"><div class="st3-tank-t"><b>Wochenziel Team</b><span>${zahlDE(j.laps)} / ${zahlDE(d.ziel)} Runden</span></div>
+        <div class="st3-tank-bar" role="img" aria-label="${p} Prozent vom Wochenziel"><i style="width:${p}%"></i></div>
+        <small>${j.laps >= d.ziel ? "Ziel erreicht ✓" : "Tank " + p + " % voll · " + (rest > 0 ? "noch " + rest + (rest === 1 ? " Tag" : " Tage") : "letzter Tag")}</small></div>`;
+    } else oben = `<div class="st3-tank"><div class="st3-tank-t"><b>Diese Woche</b><span>${zahlDE(j.laps)} Runden</span></div></div>`;
+    el.querySelector(".st3-b").innerHTML = oben + `<div class="st3-mini">
+      <div><b>${j.active || 0} / ${d.mitglieder}</b><small>Fahrer aktiv</small></div>
+      <div><b>${sauber}</b><small>saubere Runden</small></div>
+      <div><b>${fmtH(j.time)}</b><small>auf der Strecke</small></div></div>`;
+  }
+
+  // NEU (18.12.2026): „Vorbereitung“ – wer die Strecke des nächsten Rennens schon gefahren ist (Garage 61, letzte 30 Tage)
+  function zeichnePrep(d) {
+    const el = document.getElementById("st3-prep");
+    if (!el) return;
+    if (!d.ready) { el.remove(); return; }
+    const b = el.querySelector(".st3-b");
+    if (!d.rennen || !d.rennen.length) { b.innerHTML = '<div class="st3-leer">Im Rennkalender steht gerade kein Rennen.</div>'; return; }
+    // passend zum Event oben (gleiche Strecke), sonst das nächste Rennen aus dem Rennkalender
+    const ev = (EVNAV || []).filter(p => evEnde(p) > Date.now()).sort((a, c) => a.start - c.start);
+    const held = ev.find(meinAutoIn) || ev[0];
+    const norm = (s) => kurzStrecke(s).toLowerCase().trim();
+    const ht = held && held.track ? norm(held.track) : "";
+    const r = (ht && d.rennen.find(x => [x.track, ...(x.strecken || [])].some(s => s && (norm(s).includes(ht) || ht.includes(norm(s)))))) || d.rennen[0];
+    const strecke = kurzStrecke((r.strecken || [])[0] || r.track || r.title);
+    const zeilen = (r.fahrer || []).map(f => ({ n: f.n, l: (f.zeilen || []).reduce((s, z) => s + (z.laps || 0), 0) }))
+      .concat((r.nicht || []).map(x => ({ n: x.n, l: 0 }))).sort((a, c) => c.l - a.l);
+    const max = Math.max(1, ...zeilen.map(z => z.l));
+    const stufe = (l) => l >= 40 ? ["fit", "fit"] : l > 0 ? ["wenig", "wenig"] : ["fehlt", "fehlt"];
+    const zeig = zeilen.slice(0, 6);
+    const gleich = held && r.title === held.name;
+    b.innerHTML = `<p class="st3-klein"><b class="st3-weiss">${esc(strecke)}</b> · ${gleich ? "" : esc(r.title) + " · "}${new Date(r.at).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}<br>Runden der letzten 30 Tage · grün ab 40 Runden</p>
+      ${zeig.length ? `<div class="st3-prep">${zeig.map(z => { const [k, t] = stufe(z.l); return `<b title="${esc(z.n)}">${esc(z.n)}</b><span class="st3-bar"><i class="${k}" style="width:${Math.round(z.l / max * 100)}%"></i></span><span class="st3-st ${k}">${zahlDE(z.l)} · ${t}</span>`; }).join("")}</div>` : '<div class="st3-leer">Noch keine Fahrer gefunden.</div>'}
+      ${zeilen.length > zeig.length ? `<p class="st3-klein">+ ${zeilen.length - zeig.length} weitere</p>` : ""}
+      ${r.schnell ? `<div class="st3-best"><span>Teambestzeit</span><b>${fmtLap(r.schnell.t)}</b><span>${esc(r.schnell.n)}</span></div>` : ""}`;
+    const k = el.querySelector(".st3-h");
+    if (!k.querySelector(".st3-more")) k.insertAdjacentHTML("beforeend", '<a class="st3-more" href="#garage61/rennen">Details →</a>');
+  }
+
+  // „Team News“: die neuesten drei
+  function zeichneNews(d) {
+    const el = document.getElementById("w-news");
+    if (!el) return;
+    const top = (d.news || []).slice(0, 3);
+    el.querySelector(".st3-b0").innerHTML = top.length ? top.map(n => {
+      const txt = String(n.text || "");
+      return `<a class="st3-news" href="#news"><span class="st3-news-d">${fmtDay(n.created)}</span><span><b>${esc(n.title)}</b><small>${esc(txt.slice(0, 120))}${txt.length > 120 ? " …" : ""}</small></span></a>`;
+    }).join("") : '<div class="st3-leer">Noch keine Mitteilungen.</div>';
   }
 
   const fmtDay = (iso) => new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });

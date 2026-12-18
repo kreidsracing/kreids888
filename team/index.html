@@ -5,27 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Teambereich · Flag to Flag Motorsport</title>
 <link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/team/team.css?v=202611281000">
+<link rel="stylesheet" href="/team/team.css?v=202612181000">
 <link rel="icon" type="image/webp" href="/team/bilder/f2f-logo.webp">
 <meta name="description" content="Flag to Flag Motorsport (F2F) – iRacing-Team mit Fokus auf Ligen und Endurance in GT3 und Prototypen. Login für Teammitglieder über Discord.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0a0a">
 </head>
 <body>
-<nav id="site-nav"></nav>
-
+<!-- GEÄNDERT (18.12.2026): im Teambereich nur noch EINE Kopfleiste (kein Website-Menü, kein Laufband) -->
 <div class="tm-bar">
   <div class="container tm-bar-in">
     <a class="tm-bar-brand" href="/team/">
       <img src="/team/bilder/f2f-logo.webp" alt="F2F Motorsport Logo" width="44" height="44">
-      <span><b>Flag to Flag</b><small>Motorsport</small></span>
+      <span><b>Flag to Flag</b><small>Teambereich</small></span>
     </a>
-    <nav class="tm-bar-nav" id="tm-bar-nav" aria-label="Teamseite">
-      <button type="button" data-scroll="tp-team">Team</button>
-      <button type="button" data-scroll="tp-fahrer">Raceteam</button>
-      <button type="button" data-scroll="tp-event">Nächstes Event</button>
-      <button type="button" data-scroll="tp-join" class="tm-bar-join">Mitglied werden</button>
-    </nav>
+    <nav class="tm-bar-nav" id="tm-bar-nav" aria-label="Teamseite" hidden></nav>
+    <div class="tb3-search" id="tb3-search" hidden></div>
+    <div class="tb3-sp"></div>
+    <a class="tb3-live" id="tb3-live" href="#spotting" hidden></a>
+    <a class="tb3-web" href="/">Zur Website</a>
     <div class="tm-bar-user" id="tm-user"></div>
   </div>
 </div>
@@ -40,6 +38,9 @@
 
 <div class="tm-toast" id="tm-toast" role="status"></div>
 
+<!-- NEU (18.12.2026): Leiste unten am Handy (wird von team.js gefüllt) -->
+<nav class="mb3" id="mb3" aria-label="Hauptmenü" hidden></nav>
+
 <footer id="site-footer"></footer>
 <script src="/components.js?v=202611282235"></script>
 <script src="/team/trainer.js?v=202611041300"></script>
@@ -47,6 +48,6 @@
 <script src="/team/stint.js?v=202611281430"></script>
 <script src="/team/spotting.js?v=202611290020"></script>
 <script src="/team/livery.js?v=202612161000"></script>
-<script src="/team/team.js?v=202612161000"></script>
+<script src="/team/team.js?v=202612181000"></script>
 </body>
 </html>
