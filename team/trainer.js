@@ -30,7 +30,11 @@
   const SEV_COL = { 1: "#ffb020", 2: "#ff6b1f", 3: "#ff2a2a" };
 
   /* ---------------- Verbindung ---------------- */
-  async function hcall(path, opts = {}, timeout = 6000) {
+  // NEU (18.12.2026): läuft der Team-Trainer nicht, rechnen Streckenvergleich und Setup-Hilfe im Dashboard (trainer-lokal.js).
+  // Nur der Live-Coach braucht weiter den Helfer.
+  let LOKAL = false;
+  const hcall = (path, opts = {}, timeout = 6000) => LOKAL ? window.F2FTrainerLokal.call(path, opts) : hnet(path, opts, timeout);
+  async function hnet(path, opts = {}, timeout = 6000) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeout);
     try {
@@ -60,12 +64,19 @@
     unmount();
     C = ctx; root = el;
     if (adr) { const a = ADR[adr] || (String(adr).startsWith("setup") ? ["setup", "setup"] : ["live", "trainer"]); tab = a[0]; teil = a[1]; }
+    LOKAL = false;
     const my = alive;
     root.innerHTML = (teil === "setup" ? C.panelHead("wrench", "Setup-Hilfe", '<span class="tm-badge">v2</span>') : C.panelHead("trainer", "Team-Trainer", '<span class="tm-badge">v2</span>')) +
       '<div id="kt"><div class="tm-loading"><span></span><span></span><span></span></div></div>';
     try {
       st = await hcall("/status", {}, 2500);
-    } catch (e) { if (my === alive) renderOffline(); return; }
+    } catch (e) {
+      if (my !== alive) return;
+      // NEU (18.12.2026): ohne Team-Trainer geht alles außer dem Live-Coach direkt im Dashboard weiter
+      if (tab !== "live" && window.F2FTrainerLokal) { LOKAL = true; window.F2FTrainerLokal.ctx(C); st = { lokal: true, name: "", version: "" }; renderApp(); }
+      else renderOffline();
+      return;
+    }
     if (my !== alive) return;
     if (!st.authorized) {
       try {
@@ -124,12 +135,31 @@
   }
 
   const btn2 = (label, attrs = "", cls = "sm") => `<button class="tm-btn ${cls}" ${attrs}><span>${label}</span></button>`;
+  // Auswahl „Setup laden“: gemerkte Setups, ohne Team-Trainer auch Teamsetups und Garage 61 (NEU 18.12.2026)
+  function ladeOptionen(saved) {
+    const gem = saved.saved.map(n => `<option value="${C.esc(n)}">${C.esc(n.replace(/\.json$/, "").replace(/_/g, " "))}</option>`).join("");
+    if (!saved.extra) return `<option value="">Gemerktes Setup laden …</option>` + gem;
+    return `<option value="">Setup laden …</option>` + (gem ? `<optgroup label="Gemerkt">${gem}</optgroup>` : "") +
+      saved.extra.map(g => `<optgroup label="${C.esc(g.label)}">${g.items.map(i => `<option value="${C.esc(i.name)}">${C.esc(i.text)}</option>`).join("")}</optgroup>`).join("");
+  }
+  // ohne Team-Trainer kein Live-Lesen: Schalter weglassen (das Feld bleibt unsichtbar, damit die Abläufe gleich bleiben)
+  const liveSchalter = (id, an) => LOKAL ? `<input type="checkbox" id="${id}" hidden>`
+    : `<label class="tm-switch"><input type="checkbox" id="${id}" ${an ? "checked" : ""}><span class="s"></span><b>Setup live aus iRacing lesen</b></label>`;
 
   /* ---------------- App ---------------- */
   function renderApp() {
     const box = document.getElementById("kt");
     const upd = st.latest && String(st.latest.version) !== String(st.version);
-    box.innerHTML = `
+    box.innerHTML = LOKAL ? `
+      <div class="kt-conn">
+        <span class="kt-dot"></span>
+        <span>Ohne Team-Trainer · ${teil === "setup" ? "Setups aus dem Team, aus Garage 61 oder gemerkt. „Setup live lesen“ geht nur mit laufendem Team-Trainer."
+          : "Runden aus Garage 61 oder per CSV. Live-Coach und eigene Mitschnitte gehen nur mit laufendem Team-Trainer."}</span>
+        <span class="kt-sp"></span>
+        <a class="tm-btn sm" href="kreidstrainer://start"><span>▶ Team-Trainer starten</span></a>
+        ${btn2("Verbinden", 'id="kt-verb" title="Mit dem gestarteten Team-Trainer verbinden"')}
+      </div>
+      <div id="kt-tab"></div>` : `
       <div class="kt-conn">
         <span class="tm-dot"></span>
         <span>Verbunden als <b>${C.esc(st.name)}</b> · Helfer v${C.esc(st.version)}${st.offline ? ' · <span class="tm-err">offline</span>' : ""}</span>
@@ -138,7 +168,11 @@
         ${btn2("Helfer beenden", 'id="kt-quit"')}
       </div>
       <div id="kt-tab"></div>`;   // GEÄNDERT (18.12.2026): Reiter stehen oben in der Leiste vom Dashboard (Team-Trainer / Setup-Hilfe)
-    document.getElementById("kt-quit").onclick = async () => {
+    if (LOKAL) document.getElementById("kt-verb").onclick = async () => {
+      try { await hnet("/status", {}, 1500); mount(root, C); }
+      catch (e) { C.toast("Der Team-Trainer läuft noch nicht. Erst starten, dann „Verbinden“ drücken."); }
+    };
+    else document.getElementById("kt-quit").onclick = async () => {
       if (!confirm("Helfer beenden? Der Coach stoppt dann.")) return;
       try { await post("/quit"); } catch (e) { /* egal */ }
       stopTimers(); setTimeout(() => mount(root, C), 800);
@@ -152,7 +186,7 @@
     else if (tab === "svergleich") renderSetupVergleich();
     else if (tab === "vergleich") renderVergleich();
     else renderGuide();
-    startPoll();
+    if (!LOKAL) startPoll();
   }
 
   function startPoll() {
@@ -167,7 +201,9 @@
         if (tab === "live") updateLive();
       } catch (e) {
         if (my !== alive) return;
-        stopTimers(); renderOffline();
+        // Helfer weg: Live-Coach zeigt den Start-Hinweis, alles andere rechnet im Dashboard weiter
+        stopTimers();
+        if (tab === "live") renderOffline(); else mount(root, C);
       }
     }, 700);
   }
@@ -369,11 +405,11 @@
 
     box.innerHTML = `
       <div class="tm-box kt-bar">
-        <label class="tm-switch"><input type="checkbox" id="kt-slive" ${s.live ? "checked" : ""}><span class="s"></span><b>Setup live aus iRacing lesen</b></label>
+        ${liveSchalter("kt-slive", s.live)}
         <span class="kt-st"><span class="kt-dot" id="kt-sdot"></span><span id="kt-sstat">${C.esc(s.status)}</span></span>
         <span class="kt-sp"></span>
         ${btn2("Setup merken", 'id="kt-ssave"')}
-        <select class="tm-select" id="kt-sload" style="width:auto;max-width:280px"><option value="">Gemerktes Setup laden …</option>${saved.saved.map(n => `<option value="${C.esc(n)}">${C.esc(n.replace(/\.json$/, "").replace(/_/g, " "))}</option>`).join("")}</select>
+        <select class="tm-select" id="kt-sload" style="width:auto;max-width:280px">${ladeOptionen(saved)}</select>
       </div>
       <div class="kt-setup">
         <div class="tm-box kt-card">
@@ -463,7 +499,7 @@
     const sig = JSON.stringify([s.car, s.track, s.source, s.groups]);
     if (sig === setupSig && document.getElementById("kt-slist").childElementCount) return;
     setupSig = sig;
-    document.getElementById("kt-scar").textContent = s.has ? `${s.car} · ${s.track}${s.source ? " · " + s.source : ""}` : "noch kein Setup – Live-Lesen einschalten oder ein gemerktes laden";
+    document.getElementById("kt-scar").textContent = s.has ? `${s.car} · ${s.track}${s.source ? " · " + s.source : ""}` : LOKAL ? "noch kein Setup – oben rechts eins aus dem Team, aus Garage 61 oder ein gemerktes laden" : "noch kein Setup – Live-Lesen einschalten oder ein gemerktes laden";
     document.getElementById("kt-slist").innerHTML = s.groups.map(g => `<div class="kt-grp">${C.esc(g.name)}</div>` +
       g.items.map(([n, v]) => `<div class="kt-srow"><span>${C.esc(n)}</span><b>${C.esc(v)}</b></div>`).join("")).join("");
     advise();
@@ -474,7 +510,7 @@
     if (!res) return;
     if (!Object.values(sev).some(Boolean)) {
       rat = null; ratNr++;
-      res.innerHTML = `<p class="tm-muted">${setupSig && document.getElementById("kt-slist").childElementCount ? "Links steht dein Setup. Jetzt oben einstellen, was das Auto macht." : "Zuerst ein Setup laden: Live-Lesen einschalten und ins Auto setzen, oder ein gemerktes Setup laden."}</p>`;
+      res.innerHTML = `<p class="tm-muted">${setupSig && document.getElementById("kt-slist").childElementCount ? "Links steht dein Setup. Jetzt oben einstellen, was das Auto macht." : LOKAL ? "Zuerst oben rechts ein Setup laden – aus dem Team, aus Garage 61 oder ein gemerktes." : "Zuerst ein Setup laden: Live-Lesen einschalten und ins Auto setzen, oder ein gemerktes Setup laden."}</p>`;
       return;
     }
     const sevSig = JSON.stringify(sev), key = setupKey;
@@ -663,7 +699,7 @@
   /* ---------------- Setup-Vergleich (rohe Garage-Werte zweier Setups) ---------------- */
   const SVG = { a: "", b: "", sig: "", nr: 0, team: [], ich: "", admin: false, g61: null, g61Grund: "", g61Fehler: "", cache: {} };
   const svgName = n => n.replace(/\.json$/, "").replace(/_/g, " ");
-  const svgNeu = () => { const [x, y] = String((st && st.version) || "0").split(".").map(Number); return x > 2 || (x === 2 && y >= 7); };
+  const svgNeu = () => { if (LOKAL) return true; const [x, y] = String((st && st.version) || "0").split(".").map(Number); return x > 2 || (x === 2 && y >= 7); };
   const svgDatum = t => new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
   const svgTeamTxt = t => `${t.von} · ${t.car} · ${t.track} · ${svgDatum(t.at)}${t.notiz ? " · " + t.notiz : ""}`;
   const svgG61Key = g => "g61:" + [g.team, g.pack, g.item].join("|");
@@ -708,7 +744,7 @@
       : SVG.g61 && !SVG.g61.length ? "Garage 61: In euren Datenpaketen sind noch keine Setups." : "";
     box.innerHTML = `
       <div class="tm-box kt-bar">
-        <label class="tm-switch"><input type="checkbox" id="ksv-live" ${s.live ? "checked" : ""}><span class="s"></span><b>Setup live aus iRacing lesen</b></label>
+        ${liveSchalter("ksv-live", s.live)}
         <span class="kt-st"><span class="kt-dot" id="ksv-dot"></span><span id="ksv-stat"></span></span>
         <span class="kt-sp"></span>
         ${btn2("Aktuelles Setup merken", 'id="ksv-save"')}
@@ -850,7 +886,7 @@
     const out = document.getElementById("ksv-out");
     if (!out) return;
     if (!SVG.a || !SVG.b) {
-      out.innerHTML = `<p class="tm-muted">Wähle oben zwei Setups. Hast du noch keins gemerkt: Live-Lesen einschalten, ins Auto setzen und „Aktuelles Setup merken“ drücken. Dann ein Setup ändern und gegen das gemerkte vergleichen.</p>`;
+      out.innerHTML = LOKAL ? `<p class="tm-muted">Wähle oben zwei Setups – aus dem Team, aus Garage 61 oder gemerkte.</p>` : `<p class="tm-muted">Wähle oben zwei Setups. Hast du noch keins gemerkt: Live-Lesen einschalten, ins Auto setzen und „Aktuelles Setup merken“ drücken. Dann ein Setup ändern und gegen das gemerkte vergleichen.</p>`;
       return;
     }
     if (SVG.a === SVG.b) { out.innerHTML = `<p class="tm-muted">A und B sind dasselbe Setup. Wähle für B ein anderes.</p>`; return; }
@@ -895,10 +931,10 @@
     } catch (e) { box.innerHTML = `<div class="tm-box tm-err">${C.esc(e.message)}</div>`; return; }
     box.innerHTML = `
       <div class="tm-box kt-bar">
-        <label class="tm-switch"><input type="checkbox" id="ko-live" ${s.live ? "checked" : ""}><span class="s"></span><b>Setup live aus iRacing lesen</b></label>
+        ${liveSchalter("ko-live", s.live)}
         <span class="kt-st"><span class="kt-dot" id="ko-dot"></span><span id="ko-stat"></span></span>
         <span class="kt-sp"></span>
-        <select class="tm-select" id="ko-load" style="width:auto;max-width:280px"><option value="">Gemerktes Setup laden …</option>${saved.saved.map(n => `<option value="${C.esc(n)}">${C.esc(n.replace(/\.json$/, "").replace(/_/g, " "))}</option>`).join("")}</select>
+        <select class="tm-select" id="ko-load" style="width:auto;max-width:280px">${ladeOptionen(saved)}</select>
       </div>
       <div class="ko">
         <div class="tm-box ko-main" id="ko-main"></div>
@@ -935,7 +971,7 @@
   function optMain() {
     const el = document.getElementById("ko-main"); if (!el) return;
     if (!OPT.st || !OPT.st.has) {
-      el.innerHTML = `<div class="tm-soon"><div class="big">Erst ein Setup laden</div><p>Oben „Setup live aus iRacing lesen“ einschalten und ins Auto setzen – oder ein gemerktes Setup laden. Der Optimizer braucht die echten Werte, um dir konkrete Änderungen zu nennen.</p></div>`;
+      el.innerHTML = `<div class="tm-soon"><div class="big">Erst ein Setup laden</div><p>${LOKAL ? "Oben rechts ein Setup aus dem Team, aus Garage 61 oder ein gemerktes laden. Der Optimizer braucht die echten Werte, um dir konkrete Änderungen zu nennen." : `Oben „Setup live aus iRacing lesen“ einschalten und ins Auto setzen – oder ein gemerktes Setup laden. Der Optimizer braucht die echten Werte, um dir konkrete Änderungen zu nennen.`}</p></div>`;
       return;
     }
     const w = OPT.wahl;
@@ -1002,7 +1038,7 @@
   function optLive() {
     const el = document.getElementById("ko-diff"); if (!el || !OPT.st) return;
     const q = document.getElementById("ko-live-q");
-    if (q) q.textContent = OPT.st.live ? "(live aus iRacing)" : "(Live-Lesen ist aus – Änderungen sieht der Optimizer dann nicht)";
+    if (q) q.textContent = OPT.st.live ? "(live aus iRacing)" : LOKAL ? "(ohne Team-Trainer sieht der Optimizer deine Änderungen in der Garage nicht)" : "(Live-Lesen ist aus – Änderungen sieht der Optimizer dann nicht)";
     const diff = optDiff(OPT.snap, optWerte(OPT.st.groups));
     el.innerHTML = diff.length ? diff.map(x => `<div class="ko-diff-z"><span>${C.esc(x.k)}</span><b><s>${C.esc(x.a)}</s> ➜ ${C.esc(x.b)}</b></div>`).join("")
       : `<p class="tm-muted">Noch nichts geändert.</p>`;
@@ -1098,12 +1134,13 @@
   function vgOptions(withQuick) {
     const r = VG.laps;
     const opt = x => `<option value="${x.typ}|${C.esc(x.id)}">${C.esc(x.name)}</option>`;
-    let h = withQuick ? `<option value="letzte|">Letzte eigene Runde</option><option value="aktuell|">Aktuelle Referenzrunde</option>` : "";
+    let h = withQuick && !LOKAL ? `<option value="letzte|">Letzte eigene Runde</option><option value="aktuell|">Aktuelle Referenzrunde</option>` : "";
     if (r.refs.length) h += `<optgroup label="Referenzrunden">${r.refs.map(opt).join("")}</optgroup>`;
     if (r.eigene.length) h += `<optgroup label="Eigene Mitschnitte">${r.eigene.map(opt).join("")}</optgroup>`;
     return h;
   }
   const vgOptionsB = () => `<option value="">— nur ansehen (kein Vergleich) —</option>` + vgOptions(true);
+  const vgOptionsA = () => vgOptions(true) || `<option value="">Erst eine Runde laden – aus Garage 61 oder per CSV</option>`;
 
   /* ---- Runden aus Garage 61: Vergleich auch ohne eigenen Mitschnitt ---- */
   const G61V = { kombis: null, fahrer: [], ich: "", kombi: "", wer: null, runden: null, fehler: "", auto: false, zu: false,
@@ -1175,7 +1212,7 @@
     }
     el.innerHTML = `
       <div class="gf-g61-kopf">
-        <button type="button" class="gf-g61-auf" id="g61-auf" title="Einklappen"><i>▾</i><b>Runden aus Garage 61</b></button>${kz ? `<span class="gf-g61-zuletzt">Zuletzt gefahren: ${C.esc(kz.tn)} · ${C.esc(kz.cn)} (${tag(kz.zuletzt[ich])})</span>` : ""}<small>${coach ? "Klick bei einer Runde auf „Als Referenz“, dann piept und korrigiert der Coach nach dieser Runde." : "Für den Vergleich muss der Coach nicht gelaufen sein."} Es wird nichts gespeichert, beim Schließen des Helfers ist alles wieder weg.</small>
+        <button type="button" class="gf-g61-auf" id="g61-auf" title="Einklappen"><i>▾</i><b>Runden aus Garage 61</b></button>${kz ? `<span class="gf-g61-zuletzt">Zuletzt gefahren: ${C.esc(kz.tn)} · ${C.esc(kz.cn)} (${tag(kz.zuletzt[ich])})</span>` : ""}<small>${coach ? "Klick bei einer Runde auf „Als Referenz“, dann piept und korrigiert der Coach nach dieser Runde." : "Für den Vergleich muss der Coach nicht gelaufen sein."} Es wird nichts gespeichert, ${LOKAL ? "beim Neuladen der Seite" : "beim Schließen des Helfers"} ist alles wieder weg.</small>
       </div>
       <div class="gf-g61-wahl">
         <label><span>Strecke und Auto</span><select class="tm-select" id="g61-kombi">
@@ -1325,7 +1362,7 @@
     box.innerHTML = `
       <div class="kv-bar gf-pick">
         <label class="kv-pick"><span class="kv-pick-l gf-a">● Meine Runde</span>
-          <select class="tm-select" id="kv-a">${vgOptions(true)}</select></label>
+          <select class="tm-select" id="kv-a">${vgOptionsA()}</select></label>
         <span class="gf-vs">vs</span>
         <label class="kv-pick"><span class="kv-pick-l gf-b">● Vergleich</span>
           <select class="tm-select" id="kv-b">${vgOptionsB()}</select></label>
@@ -1341,7 +1378,8 @@
         <p>Deine Runde gegen eine Referenz – oder unter „Vergleich“ auf „nur ansehen“ stellen, dann siehst du eine einzelne Runde: Streckenkarte mit Linie, wo gebremst und Gas gegeben wird, und alle Kanäle.</p></div></div></div>`;
 
     const aEl = document.getElementById("kv-a"), bEl = document.getElementById("kv-b");
-    aEl.value = "letzte|"; bEl.value = "aktuell|";
+    if (LOKAL) { aEl.selectedIndex = 0; bEl.value = VG.laps.refs.length > 1 ? "ref|" + VG.laps.refs[1].id : ""; }
+    else { aEl.value = "letzte|"; bEl.value = "aktuell|"; }
     const goBtn = document.getElementById("kv-go");
     const updGo = () => { const s = goBtn.querySelector("span"); if (s) s.textContent = bEl.value ? "Vergleichen" : "Ansehen"; };
     bEl.onchange = updGo; updGo();
@@ -1376,8 +1414,8 @@
 
   function refreshVgSelects() {
     const aEl = document.getElementById("kv-a"), bEl = document.getElementById("kv-b");
-    if (aEl) { const v = aEl.value; aEl.innerHTML = vgOptions(true); aEl.value = v; if (aEl.selectedIndex < 0) aEl.value = "letzte|"; }
-    if (bEl) { const v = bEl.value; bEl.innerHTML = vgOptionsB(); bEl.value = v; if (bEl.selectedIndex < 0) bEl.value = "aktuell|"; }
+    if (aEl) { const v = aEl.value; aEl.innerHTML = vgOptionsA(); aEl.value = v; if (aEl.selectedIndex < 0) { if (LOKAL) aEl.selectedIndex = 0; else aEl.value = "letzte|"; } }
+    if (bEl) { const v = bEl.value; bEl.innerHTML = vgOptionsB(); bEl.value = v; if (bEl.selectedIndex < 0) bEl.value = LOKAL ? "" : "aktuell|"; }
     const dsel = document.getElementById("kv-del-sel");
     if (dsel) dsel.innerHTML = VG.laps.eigene.map(x => `<option value="${C.esc(x.id)}">${C.esc(x.name)}</option>`).join("");
   }
@@ -2368,6 +2406,7 @@
       "3. „Setup-Berater“: „Setup live lesen“ einschalten, ins Auto setzen, einstellen was stört – du bekommst die Werte zum Ändern.",
     ]],
     ["So funktioniert v2", [
+      ["Ohne Team-Trainer", "Streckenvergleich und Setup-Hilfe gehen auch ohne laufenden Team-Trainer: Runden aus Garage 61 oder per CSV, Setups aus dem Team, aus Garage 61 oder gemerkt. Nur mit Team-Trainer gehen der Live-Coach, eigene Mitschnitte und „Setup live lesen“."],
       ["Dashboard + Helfer", "Die Oberfläche läuft hier im Team-Dashboard. Auf deinem PC läuft nur ein kleiner Helfer ohne Fenster, der iRacing liest und die Töne abspielt – zu erkennen am F2F-Symbol unten rechts in der Taskleiste."],
       ["Helfer starten", "Beim ersten Mal mit start.bat im Trainer-Ordner. Danach reicht der Knopf „Helfer starten“ im Dashboard oder ein Doppelklick auf start.bat."],
       ["Beenden", "Rechtsklick auf das Symbol unten rechts → „Beenden“, oder hier oben „Helfer beenden“."],
@@ -2405,7 +2444,7 @@
       ["Setup live lesen", "Solange der Schalter an ist und du in iRacing im Auto sitzt, holt sich der Trainer dein aktuelles Setup samt Auto und Strecke. Änderungen in der Garage erscheinen von selbst."],
       ["Was macht das Auto?", "Bei jedem Symptom einstellen, wie stark es stört (leicht / mittel / stark). Stärkere zählen mehr. Nochmal klicken schaltet es aus."],
       ["Das solltest du ändern", "Bis zu sechs Änderungen, die wichtigste zuerst – mit Ort in der Garage, aktuellem → empfohlenem Wert, warum und welchem Nachteil."],
-      ["Setup merken / laden", "Speichert das Setup im Ordner „setups“ des Trainers – so geht die Beratung auch ohne laufendes iRacing."],
+      ["Setup merken / laden", "Speichert das Setup im Ordner „setups“ des Trainers (ohne Team-Trainer hier im Browser) – so geht die Beratung auch ohne laufendes iRacing."],
       ["Wie es entscheidet", "Mit festen Fahrwerksregeln, nicht mit einer KI. Immer ein vorsichtiger Schritt pro Änderung."],
       ["Tipp", "Immer nur 1–2 Änderungen gleichzeitig testen und ein paar Runden fahren."],
     ]],
@@ -2454,7 +2493,8 @@
       ["Wenn etwas nicht geht", GT["Wenn etwas nicht geht"]],
     ],
     setup: [
-      ["Schnellstart", ["„Setup-Berater“: „Setup live lesen“ einschalten, ins Auto setzen, einstellen was stört – du bekommst die Werte zum Ändern."]],
+      ["Schnellstart", ["„Setup-Berater“: „Setup live lesen“ einschalten, ins Auto setzen, einstellen was stört – du bekommst die Werte zum Ändern.",
+        "Ohne Team-Trainer: oben rechts ein Setup aus dem Team, aus Garage 61 oder ein gemerktes laden, dann einstellen, was stört."]],
       ["Helfer", GT["So funktioniert v2"].filter(x => x[0] !== "Tab offen lassen?")],
       ...["Setup-Berater", "Setup-Optimizer", "Setup-Vergleich"].map(t => [t, GT[t]]),
       ["Wenn etwas nicht geht", [
