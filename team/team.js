@@ -28,7 +28,6 @@
     activity: I('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
     people: I('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/>'),
     heart: I('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
-    livery: I('<path d="M4 20l3-1 10.5-10.5-2-2L5 17z"/><path d="M14 5l2-2 5 5-2 2z"/><path d="M3 14c2-1 3 0 3 2"/>'),   // NEU (16.12.2026): Livery-Editor
     target: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
     brush: I('<path d="M20 3 9.5 13.5M14 4l6 6"/><path d="M9.5 13.5c-2.5-.5-4.5 1-5 3.5-.3 1.6-1 2.5-2 3 3 .8 6.5.3 8-1.5 1.3-1.6 1-3.8-1-5z"/>'),
     gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
@@ -69,7 +68,6 @@
     garage61: { title: "Garage 61", desc: "Team-Bestenliste und Bestzeit-Posts direkt in Discord.", live: true },
     links:    { title: "Links", desc: "Wichtige Links fürs Team.", live: true },
     stint:    { title: "Stintplaner", desc: "Stints, Sprit und Fahrer für Endurance-Rennen planen.", live: true },
-    livery:   { title: "Livery-Editor", desc: "iRacing-Lackierungen bauen: Verläufe, Teile umfärben, Logos – Datei direkt für iRacing.", live: true },   // NEU (16.12.2026)
   };
   const SESSION = { 1: "Training", 2: "Quali", 3: "Rennen" };
 
@@ -672,7 +670,6 @@
     const tm = SECTIONS.map(s => [s.id, s.label]);
     if (P.links) tm.push(["links", "Links"]);
     B.push({ k: "team", ic: "people", t: "Team", d: "News · Profil · Bilder", tabs: tm });
-    if (P.livery || admin) B.push({ k: "werkstatt", ic: "livery", t: "Werkstatt", d: "Livery-Editor", tabs: [["livery", "Livery-Editor"]] });
     if (admin) {
       B.push({ k: "verwaltung", ic: "admin", t: "Verwaltung", d: "Discord · Zugang · Inhalte", tabs: VERW.map(([k, , t]) => [k, t]), admin: true });
       B.push({ k: "kreids", ic: "insta", t: "Kreids", d: "Stream · Instagram", tabs: [["streamkalender", "Streamkalender"], ["instagram", "Instagram"]], admin: true });
@@ -687,7 +684,6 @@
     if (a === "spotting") return "live";
     if (a === "garage61" || (Object.hasOwn(PANELS, a) && !["links", "stint", "livery"].includes(a))) return "training";
     if (SECTIONS.some(s => s.id === a) || a === "links") return "team";
-    if (a === "livery") return "werkstatt";
     if (VERW.some(v => v[0] === a)) return "verwaltung";
     if (a === "streamkalender" || a === "instagram") return "kreids";
     if (a === "mehr") return "mehr";
@@ -787,7 +783,6 @@
     const gast = !!ME.gast;   // 🎟 Gastfahrer (Verwaltung → Team & Zugang → Zugang → Gast-Rollen)
     if (gast && !(id === "stint" || id.startsWith("stint/") || id === "spotting" || id.startsWith("spotting/"))) { id = "stint"; history.replaceState(null, "", "#stint"); }
     MAIN_IN = null;
-    const livery = !!(ME.panels.livery || ME.isAdmin);   // NEU (16.12.2026): Livery-Editor – Zugang über Panels, Admins immer
     const B = bereiche();
     const g = gruppeVon(id);
     const grp = B.find(b => b.k === g);
@@ -832,8 +827,6 @@
       return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn });
     if ((id === "stint" || id.startsWith("stint/")) && ME.panels.stint && window.F2FStint)
       return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME, discord: { dialog: dvDialog, nachricht: dvNachricht } }, id.slice(6));
-    if (id === "livery" && livery && window.F2FLivery)   // NEU (16.12.2026)
-      return window.F2FLivery.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME });
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
       return window.F2FSpotting.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME }, id.slice(9));
     if (Object.hasOwn(PANELS, id) && ME.panels[id]) return renderSoon(PANELS[id].title, id, PANELS[id].desc);
@@ -2564,7 +2557,7 @@
       <div class="tm-box">
         <h5>Panels</h5>
         <p class="hint">Welche Rolle sieht welches Panel? Admins sehen immer alle.</p>
-        ${d.panels.map(id => `<div class="tm-row"><div class="lbl">${esc(PANELS[id] ? PANELS[id].title : id)}</div>${picker("panel:" + id)}</div>`).join("")}
+        ${d.panels.filter(id => id !== "livery").map(id => `<div class="tm-row"><div class="lbl">${esc(PANELS[id] ? PANELS[id].title : id)}</div>${picker("panel:" + id)}</div>`).join("")}
       </div>
 
       <div class="tm-box">
