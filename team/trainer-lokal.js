@@ -1118,6 +1118,10 @@
   window.F2FTrainerLokal = {
     call,
     ctx(c) { C = c; },
+    // für den Trackguide (NEU 19.12.2026): eine Runde aus einer CSV lesen, wie im Helfer
+    runde: (text, name) => rundeAus(text, sicherName(name)),
+    info,
+    pyRound,
     // für Tests
     _test: { pyRound, fmtF, rundeAus, einzeln, vergleichen, advise, flatten, setupVergleich, verstehen, ratio, norm, displayGroups },
   };

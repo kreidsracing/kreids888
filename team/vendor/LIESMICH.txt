@@ -1,0 +1,4 @@
+mediabunny 1.66.8 (https://github.com/Vanilagy/mediabunny), unverändert übernommen
+(nur als .js statt .mjs gespeichert, damit jeder Server es als JavaScript ausliefert).
+Lizenz: Mozilla Public License 2.0, siehe mediabunny-LICENSE.txt.
+Genutzt vom Trackguide (team/trackguide.js) zum Aufnehmen und Erstellen der MP4-Videos.

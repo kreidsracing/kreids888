@@ -38,6 +38,7 @@
     pin: I('<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'),
     lock: I('<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
     trainer: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+    trackguide: I('<path d="M7 21l3-18M17 21l-3-18"/><path d="M6.2 14.5h11.6" stroke-width="3"/>'),   // NEU (19.12.2026): Straße mit Linie
     clipper: I('<rect x="3" y="6" width="13" height="12" rx="1"/><path d="M16 10l5-3v10l-5-3z"/>'),
     garage61: I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>'),
     admin: I('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>'),
@@ -232,6 +233,7 @@
 
   function render() {
     if (window.F2FTrainer) window.F2FTrainer.unmount();
+    if (window.F2FTrackguide) window.F2FTrackguide.unmount();
     const inside = ME.loggedIn && ME.access;
     barNav.hidden = true;   // GEÄNDERT (02.12.2026): alte öffentliche Teamseite wird nicht mehr gezeigt
     if (!inside) {   // NEU (18.12.2026): ohne Zugang keine Suche, keine Live-Anzeige, keine Handy-Leiste
@@ -645,7 +647,7 @@
   const ALT_ADR = Object.assign(Object.create(null), { aktivitaet: "auswertung/aktivitaet", nutzung: "auswertung/nutzung", limits: "auswertung/limits", "news-schreiben": "inhalte/news",
     fahrerprofile: "inhalte/profile", "kalender-admin": "inhalte/kalender", admin: "team-zugang", posts: "discord-posts/g61-posts", woche: "garage61/training",
     garage61: "garage61/rennen", "garage61/woche": "garage61/training", "garage61/fleiss": "garage61/training", "garage61/trips": "garage61/training", "garage61/board": "garage61/bestzeiten",
-    trainer: "trainer/live", setup: "setup/berater" });   // NEU (18.12.2026): Garage 61, Team-Trainer, Setup-Hilfe mit festen Reitern
+    trainer: "trainer/live", setup: "setup/berater", trackguide: "trackguide/video" });   // NEU (18.12.2026): Garage 61, Team-Trainer, Setup-Hilfe mit festen Reitern
   // für die Nutzungs-Statistik die bisherigen Namen weiterverwenden
   const MERKE_ALS = Object.assign(Object.create(null), { "inhalte/news": "news-schreiben", "inhalte/profile": "fahrerprofile", "inhalte/kalender": "kalender-admin", "auswertung/aktivitaet": "aktivitaet",
     "auswertung/nutzung": "nutzung", "auswertung/limits": "limits", "discord-posts/g61-posts": "posts" });
@@ -673,6 +675,9 @@
         tabs: [["trainer/live", "Live-Coach"], ["trainer/vergleich", "Streckenvergleich"], ["trainer/anleitung", "Anleitung"]] });
       B.push({ k: "setup", ic: "wrench", t: "Setup-Hilfe", d: "Berater · Optimizer · Vergleich",
         tabs: [["setup/berater", "Setup-Berater"], ["setup/optimizer", "Setup-Optimizer"], ["setup/vergleich", "Setup-Vergleich"], ["setup/anleitung", "Anleitung"]] });
+      // NEU (19.12.2026): Trackguide – Video einer gefahrenen Runde mit den Brems- und Gaspunkten einer Garage-61-Runde
+      B.push({ k: "trackguide", ic: "trackguide", t: "Trackguide", d: "Video mit Brems- und Gaspunkten",
+        tabs: [["trackguide/video", "Video erstellen"], ["trackguide/anleitung", "Anleitung"]] });
     }
     const tm = SECTIONS.map(s => [s.id, s.label]);
     if (P.links) tm.push(["links", "Links"]);
@@ -692,6 +697,7 @@
     if (a === "garage61") return "garage61";
     if (a === "trainer") return "trainer";
     if (a === "setup") return "setup";
+    if (a === "trackguide") return "trackguide";
     if (SECTIONS.some(s => s.id === a) || a === "links") return "team";
     if (VERW.some(v => v[0] === a)) return "verwaltung";
     if (a === "streamkalender" || a === "instagram") return "kreids";
@@ -814,7 +820,7 @@
     navZahlen();
     ladeEvNav(false);
     if (!liveT) liveTakt();
-    if (!id.startsWith("garage61")) merke(MERKE_ALS[id] || (id.startsWith("stint/") ? "stint" : id.startsWith("spotting/") ? "spotting" : id.startsWith("setup/") ? "trainer" : id.split("/")[0] || "dashboard"));
+    if (!id.startsWith("garage61")) merke(MERKE_ALS[id] || (id.startsWith("stint/") ? "stint" : id.startsWith("spotting/") ? "spotting" : (id.startsWith("setup/") || id.startsWith("trackguide/")) ? "trainer" : id.split("/")[0] || "dashboard"));
     if (id.startsWith("garage61/") && ME.panels.garage61) return renderG61(id.slice(9));
     if (ME.isAdmin) {
       if (id === "discord-posts/g61-posts") return renderVerw("discord-posts", renderPosts);
@@ -834,6 +840,8 @@
     if (id === "garage61" && ME.panels.garage61) return renderG61();
     if ((id.startsWith("trainer/") || id.startsWith("setup/")) && ME.panels.trainer && window.F2FTrainer)   // GEÄNDERT (18.12.2026): Reiter kommt aus der Adresse
       return window.F2FTrainer.mount(main(), { api, esc, toast, ICONS, panelHead, btn }, id);
+    if (id.startsWith("trackguide/") && ME.panels.trainer && window.F2FTrackguide)   // NEU (19.12.2026)
+      return window.F2FTrackguide.mount(main(), { api, esc, toast, ICONS, panelHead, btn }, id);
     if ((id === "stint" || id.startsWith("stint/")) && ME.panels.stint && window.F2FStint)
       return window.F2FStint.mount(main(), { api, esc, toast, ICONS, panelHead, btn, ME, discord: { dialog: dvDialog, nachricht: dvNachricht } }, id.slice(6));
     if ((id === "spotting" || id.startsWith("spotting/")) && ME.panels.stint && window.F2FSpotting)
@@ -2557,7 +2565,7 @@
         <div class="tm-row"><div class="lbl">Team-Rollen<small>dürfen sich einloggen</small></div>${picker("teamRoles")}</div>
         <div class="tm-row"><div class="lbl">Admin-Rollen<small>sehen alles + diese Seite</small></div>${picker("adminRoles")}</div>
         ${Array.isArray(cfg.gastRoles) ? `<div class="tm-row"><div class="lbl">Gast-Rollen<small>Gastfahrer: sehen nur Events, Spotting und Stintplaner</small></div>${picker("gastRoles")}</div>
-        <p class="hint">Gastfahrer dürfen sich einloggen und im Stintplaner alles, was ein Fahrer darf. Sie sehen kein Start, Garage 61, Team-Trainer, Setup-Hilfe, Team News, Mein Profil, Links und keine Abwesenheiten und stehen nicht bei den Fahrerprofilen. Wer auch eine Team-Rolle hat, zählt als Teammitglied.</p>`
+        <p class="hint">Gastfahrer dürfen sich einloggen und im Stintplaner alles, was ein Fahrer darf. Sie sehen kein Start, Garage 61, Team-Trainer, Setup-Hilfe, Trackguide, Team News, Mein Profil, Links und keine Abwesenheiten und stehen nicht bei den Fahrerprofilen. Wer auch eine Team-Rolle hat, zählt als Teammitglied.</p>`
         : '<p class="hint">Gast-Rollen (Gastfahrer sehen nur Events, Spotting und Stintplaner) gibt es erst, wenn der Team-Server auf dem neuen Stand ist.</p>'}
       </div>
 
