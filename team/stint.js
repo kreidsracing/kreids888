@@ -430,14 +430,13 @@
         ${p.av && Object.values(p.av).some(v => !v) ? `<div class="sp-card-hint">Verfügbarkeit fehlt noch: ${Object.entries(p.av).filter(([, v]) => !v).map(([u]) => esc(memberName(u))).join(", ")}</div>` : ""}
       </a>`;
     };
+    // vergangene Events werden nicht mehr angezeigt (bleiben gespeichert) – geändert 19.12.2026
     const kommend = d.list.filter(p => ende(p) + 3600000 > now);
-    const alt = d.list.filter(p => !kommend.includes(p)).reverse();
     root.innerHTML = C.panelHead("stint", "Stintplaner") + `
       <div class="sp-top"><p class="tm-muted">Event anlegen, Fahrzeuge mit euren Teams anlegen, Fahrer tragen sich ein und geben ihre Verfügbarkeit an. Pace, Sprit und Boxenstopps kommen aus Garage 61.</p>
         <a class="tm-btn red" href="#stint/neu"><span>+ Neues Event</span></a></div>
       <div class="td-label">Kommende Events</div>
       ${kommend.length ? `<div class="sp-cards">${kommend.map(karte).join("")}</div>` : '<div class="tm-box"><p class="tm-muted">Noch kein Event geplant.</p></div>'}
-      ${alt.length ? `<div class="td-label">Vergangene Events</div><div class="sp-cards alt">${alt.map(karte).join("")}</div>` : ""}
       ${META.isAdmin ? `<p class="tm-muted" style="margin-top:18px">Standard-Kanal, Pings und Teams stellst du unter <a class="r" href="#team-zugang/stint">Verwaltung → Team &amp; Zugang → Stintplaner</a> ein.</p>` : ""}`;
   }
 

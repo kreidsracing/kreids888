@@ -949,7 +949,7 @@
         <div class="st3-kick"><span class="st3-tag">Nächstes Rennen</span></div>
         <h3>Kein Event geplant</h3>
         <p class="st3-meta">Sobald ein Event angelegt ist, steht es hier – mit Countdown und deinem Stint.</p>
-        <div class="st3-btns">${ME.isAdmin ? `<a class="st3-btn rot" href="#stint/neu"><b>Neues Event</b><small>Im Stintplaner anlegen</small></a>` : ""}<a class="st3-btn" href="#stint"><b>Alle Events</b><small>Kommende und vergangene</small></a></div>
+        <div class="st3-btns">${ME.isAdmin ? `<a class="st3-btn rot" href="#stint/neu"><b>Neues Event</b><small>Im Stintplaner anlegen</small></a>` : ""}<a class="st3-btn" href="#stint"><b>Alle Events</b><small>Alle kommenden Events</small></a></div>
       </div></div>`;
       return;
     }
