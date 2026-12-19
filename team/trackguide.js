@@ -587,7 +587,10 @@
       el("tg-verb").onclick = () => s2();
       return;
     }
-    box.innerHTML = kopf2 + `<p class="tm-muted" style="margin:0">Team-Trainer verbunden (v${C.esc(st.version || "?")}).</p>
+    const ab28 = v => { const [x, y] = String(v || "0").split(".").map(Number); return x > 2 || (x === 2 && y >= 8); };
+    const neuer = !ab28(st.version) && st.latest && ab28(st.latest.version)
+      ? `<p class="tm-muted" style="margin:6px 0 0">Mit der neuen Version reicht immer Ausfahrt + 1 Runde: <a href="/api/team/trainer/download">Team-Trainer v${C.esc(st.latest.version)} herunterladen</a>, Dateien in den Team-Trainer-Ordner kopieren und überschreiben, Team-Trainer neu starten.</p>` : "";
+    box.innerHTML = kopf2 + `<p class="tm-muted" style="margin:0">Team-Trainer verbunden (v${C.esc(st.version || "?")}).</p>${neuer}
       <ul class="tg-hinweise">
         <li>iRacing im <b>Fenster</b> oder <b>randlos</b> laufen lassen (bei echtem Vollbild bleibt die Aufnahme schwarz).</li>
         <li>In iRacing die <b>Kopfbewegung</b> ausschalten, sonst wackeln die Linien.</li>
@@ -603,7 +606,8 @@
     const R = TG.ref;
     let stream = null, output = null, stopTick = null, D = null;
     // at: genaue Start/Ziel-Zeiten vom Team-Trainer · ausfahrt: Start/Ziel ohne Zeit (Runde zählt der Coach nicht)
-    const L = TG.lauf = { start: Date.now(), at: [], ausfahrt: false, status: "", fertig: false, logId: 0, atZeit: 0, offen: 0 };
+    const L = TG.lauf = { start: Date.now(), at: [], ausfahrt: false, status: "", fertig: false, logId: 0, atZeit: 0, offen: 0,
+      neu: false, wl: [], startUnix: Infinity, datei: null };   // neu: Team-Trainer ab 2.8 meldet jedes Start/Ziel
     s2();
     const ende = async (fehler) => {
       if (L.fertig) return; L.fertig = true;
@@ -616,7 +620,7 @@
       if (!fehler) {
         try {
           const [c1, c2] = L.at.slice(-2);
-          const own = await post("/einzel", { a: { typ: "letzte" } }, 30000);
+          const own = await post("/einzel", { a: L.datei ? { typ: "eigen", id: L.datei } : { typ: "letzte" } }, 30000);
           const m = [], t = [];
           own.m.forEach((v, i) => { const tt = own.t[i]; if (Number.isFinite(v) && Number.isFinite(tt) && (!t.length || tt > t[t.length - 1])) { m.push(v); t.push(tt); } });
           if (m.length < 50) throw new Error("Der Team-Trainer hat die Runde nicht mitgeschrieben.");
@@ -654,7 +658,7 @@
       output.addVideoTrack(src, { frameRate: 60 });
       await output.start();
       L.start = Date.now();
-      // Stand vor der Fahrt: was jetzt schon da ist, zählt nicht
+      L.startUnix = Date.now() / 1000 + 0.5;      // die Runde muss nach dem Aufnahme-Start beginnen
       const st0 = await hcall("/status", {}, 3000);
       let letzteAt = st0.lastLap && st0.lastLap.at, warten = false;
       for (const z of st0.log || []) L.logId = Math.max(L.logId, z.id);
@@ -664,18 +668,29 @@
         try {
           const s = await hcall("/status?since=" + L.logId, {}, 1500);
           L.status = (s.coach && s.coach.status) || "";
-          const at = s.lastLap && s.lastLap.at;
-          if (at && at !== letzteAt) { letzteAt = at; L.at.push(at); L.atZeit = Date.now(); L.offen = 0; }
-          // „Runde mitgeschrieben“ = Start/Ziel überfahren. Kam dazu keine Zeit, zählt der Coach diese Runde nicht (Ausfahrt).
-          for (const z of s.log || []) {
-            L.logId = Math.max(L.logId, z.id);
-            if (/^Runde mitgeschrieben/.test(z.t) && Date.now() - L.atZeit > 2500) L.offen = Date.now();
-          }
-          if (L.offen && Date.now() - L.offen > 2500) { L.ausfahrt = true; L.offen = 0; }
-          if (L.at.length >= 2 && !L.stoppAb) {
-            const [a, b] = L.at.slice(-2);
-            if (b - a >= 20 && b - a <= 900) L.stoppAb = Date.now() + 1500;
-            else L.at = [b];
+          for (const z of s.log || []) L.logId = Math.max(L.logId, z.id);
+          if (Array.isArray(s.wraps)) {
+            // Team-Trainer ab 2.8: jedes Start/Ziel mit Uhrzeit, Box und mitgeschriebener Datei
+            L.neu = true;
+            for (const w of s.wraps) if (!L.wl.some(x => x.n === w.n && x.at === w.at)) L.wl.push(w);
+            L.wl.sort((a, b) => a.at - b.at);
+            if (!L.stoppAb) for (let k = L.wl.length - 1; k >= 1; k--) {
+              const b = L.wl[k], a = L.wl[k - 1];
+              if (b.voll && b.datei && a.n === b.n - 1 && a.at >= L.startUnix && b.at - a.at >= 20 && b.at - a.at <= 900) {
+                L.at = [a.at, b.at]; L.datei = b.datei; L.stoppAb = Date.now() + 1500; break;
+              }
+            }
+          } else {
+            const at = s.lastLap && s.lastLap.at;
+            if (at && at !== letzteAt) { letzteAt = at; L.at.push(at); L.atZeit = Date.now(); L.offen = 0; }
+            // „Runde mitgeschrieben“ = Start/Ziel überfahren. Kam dazu keine Zeit, zählt der Coach diese Runde nicht (Ausfahrt).
+            for (const z of s.log || []) if (/^Runde mitgeschrieben/.test(z.t) && Date.now() - L.atZeit > 2500) L.offen = Date.now();
+            if (L.offen && Date.now() - L.offen > 2500) { L.ausfahrt = true; L.offen = 0; }
+            if (L.at.length >= 2 && !L.stoppAb) {
+              const [a, b] = L.at.slice(-2);
+              if (b - a >= 20 && b - a <= 900) L.stoppAb = Date.now() + 1500;
+              else L.at = [b];
+            }
           }
         } catch (e) { L.status = "Team-Trainer antwortet nicht"; }
         warten = false;
@@ -699,8 +714,14 @@
     const box = el("tg-laeuft"), L = TG.lauf;
     if (!box || !L) return;
     const sek = Math.floor((Date.now() - L.start) / 1000), mm = Math.floor(sek / 60), ss = String(sek % 60).padStart(2, "0");
-    const was = L.stoppAb || L.at.length >= 2 ? "Fertig – die Aufnahme wird gespeichert …"
-      : L.at.length === 1 ? "Runde läuft – am nächsten Start/Ziel ist die Aufnahme fertig."
+    let was;
+    if (L.stoppAb || L.at.length >= 2) was = "Fertig – die Aufnahme wird gespeichert …";
+    else if (L.neu) {
+      const w = L.wl.filter(x => x.at >= L.startUnix).pop();
+      was = !w ? "Fahr los – die Runde beginnt am nächsten Start/Ziel."
+        : w.pit ? "Start/Ziel in der Boxengasse – die Runde beginnt am nächsten Start/Ziel auf der Strecke."
+        : "Runde läuft – am nächsten Start/Ziel ist die Aufnahme fertig. Nicht in die Box fahren.";
+    } else was = L.at.length === 1 ? "Runde läuft – am nächsten Start/Ziel ist die Aufnahme fertig."
       : L.ausfahrt ? "Start/Ziel überfahren – diese Runde zählt der Team-Trainer noch nicht. Einfach weiterfahren: ab dem nächsten Start/Ziel wird eine ganze Runde aufgenommen."
       : "Fahr los – die Runde beginnt am nächsten Start/Ziel.";
     box.innerHTML = `<div class="tg-rec"><span class="dot"></span><b>Aufnahme läuft · ${mm}:${ss}</b><span class="kt-sp" style="flex:1"></span>${btn("Abbrechen", 'id="tg-abbr" title="Aufnahme beenden und verwerfen"')}
